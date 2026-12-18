@@ -3111,11 +3111,18 @@
       `;
     }).join('');
 
-    dom.questsList.querySelectorAll('.quest-claim-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const q = QUEST_DEFS.find((item) => item.id === btn.dataset.quest);
+    if (!dom.questsList.dataset.claimBound) {
+      dom.questsList.dataset.claimBound = '1';
+      const handleQuestClaim = (e) => {
+        const btn = e.target && e.target.closest && e.target.closest('.quest-claim-btn');
+        if (!btn || btn.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const questId = btn.dataset.quest;
+        const q = QUEST_DEFS.find((item) => item.id === questId);
         if (!q || save.claimedQuests.includes(q.id)) return;
         if (getQuestStatValue(q.stat) < q.target) return;
+        const qInfo = getQuestInfo(q);
         save.claimedQuests.push(q.id);
         save.coins += q.reward;
         persistSave();
@@ -3123,8 +3130,9 @@
         showToast(t('toastQuestClaimed')(q.reward, qInfo.title));
         renderQuestsModal();
         syncMenuUI();
-      });
-    });
+      };
+      dom.questsList.addEventListener('click', handleQuestClaim);
+    }
   }
 
   function bindEvents() {

@@ -1430,3 +1430,63 @@ html, body {
   background: linear-gradient(180deg, rgba(9, 14, 28, 0), rgba(9, 14, 28, 0.96) 28%);
   z-index: 3;
 }
+
+
+/* Unified desktop & mobile menu showcase + reliable quest claim button (v6) */
+#startModal .showcase-card {
+  display: flex !important;
+  flex-direction: column !important;
+  flex-shrink: 0 !important;
+  overflow: visible !important;
+  background: rgba(15, 23, 42, 0.94) !important;
+  border: 1px solid rgba(148, 163, 184, 0.25) !important;
+}
+
+#startModal .showcase-canvas-wrap {
+  height: 98px !important;
+  flex-shrink: 0 !important;
+  border-radius: 12px 12px 0 0 !important;
+  overflow: hidden !important;
+}
+
+#startModal .showcase-info {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 8px 12px !important;
+  min-height: 46px !important;
+  flex-shrink: 0 !important;
+  background: rgba(9, 15, 30, 0.96) !important;
+  border-radius: 0 0 12px 12px !important;
+}
+
+#startModal #menuCarLabel,
+#startModal #menuMapLabel,
+#startModal #menuGarageCount {
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+#startModal #menuCarLabel {
+  color: #f8fafc !important;
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  line-height: 1.2 !important;
+}
+
+#startModal #menuMapLabel {
+  color: #cbd5e1 !important;
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+
+.quest-claim-btn {
+  position: relative;
+  z-index: 4;
+  min-height: 34px;
+  min-width: 78px;
+  touch-action: manipulation !important;
+  -webkit-tap-highlight-color: rgba(251, 191, 36, 0.35);
+  pointer-events: auto !important;
+}
