@@ -5,22 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Турбо Полоса — Мобильная 2D Гонка</title>
   <link rel="stylesheet" href="./styles.css" />
+  <meta name="theme-color" content="#090d1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+
 </head>
 <body>
   <div class="app-shell">
     <div class="device-frame" id="deviceFrame">
       <canvas id="gameCanvas"></canvas>
 
+            <button type="button" class="top-lang-btn" id="topLangBtn" aria-label="Language" aria-expanded="false">RU</button>
+      <div class="top-lang-menu" id="topLangMenu" role="menu">
+        <button type="button" class="top-lang-option active" data-lang="ru">🇷🇺 Русский</button>
+        <button type="button" class="top-lang-option" data-lang="en">🇺🇸 English</button>
+      </div>
       <header class="hud-top" id="hudTop">
         <div class="hud-row">
           <div class="hud-pill">
             <span class="label">Очки</span>
             <span class="val-score" id="hudScore">0</span>
           </div>
-          <div class="combo-badge" id="hudCombo">x1</div>
-          <div class="hud-pill">
+          <div class="hud-pill" title="Монеты за текущий заезд">
             <span>🪙</span>
-            <span class="val-coins" id="hudCoins">0</span>
+            <span class="val-run-coins" id="hudRunCoins">0</span>
           </div>
           <div class="hud-actions">
             <button type="button" class="icon-btn" id="btnHudSound" title="Звук и музыка (M)" aria-label="Звук и музыка">🔊</button>
@@ -32,11 +41,15 @@
           <div class="turbo-meter-wrap" title="Шкала турбо-овердрайва">
             <div class="turbo-meter-fill" id="turboFill"></div>
           </div>
-          <button type="button" class="turbo-trigger-btn" id="btnTurbo">ТУРБО 0%</button>
         </div>
 
         <div class="buffs-row" id="buffsRow"></div>
       </header>
+
+      <button type="button" class="turbo-side-btn" id="btnTurboSide" aria-label="Активировать турбо">
+        <span class="turbo-side-icon">⚡</span>
+        <span class="turbo-side-label" id="turboSideLabel">0%</span>
+      </button>
 
       <div class="controls-bottom" id="controlsBottom">
         <button type="button" class="steer-btn" id="btnLeft" aria-label="Влево">◀ ВЛЕВО</button>
@@ -65,13 +78,32 @@
                 <div class="showcase-title" id="menuCarLabel">APEX GT</div>
                 <div class="showcase-sub" id="menuMapLabel">Трасса: Зимний экспресс · День</div>
               </div>
-              <span class="showcase-tag" id="menuBonusTag">Монеты ×1.00</span>
+              <span class="showcase-tag" id="menuGarageCount">Авто: 1/4</span>
+            </div>
+
+          <div class="stats-grid" style="margin-top:10px;margin-bottom:10px;">
+            <div class="stat-box">
+              <div class="k">Общий банк</div>
+              <div class="v amber" id="menuTotalCoinsVal">0 🪙</div>
+            </div>
+            <div class="stat-box">
+              <div class="k">Рекорд очков</div>
+              <div class="v" id="menuBestVal">0</div>
             </div>
           </div>
+          </div>
+<div class="section-label" id="timeLabel">Время суток</div>
+          <div class="theme-selector" id="menuThemeSelector">
+            <button type="button" class="theme-chip active" data-theme="auto">🌗 Авто</button>
+            <button type="button" class="theme-chip" data-theme="day">☀️ День</button>
+            <button type="button" class="theme-chip" data-theme="sunset">🌅 Закат</button>
+            <button type="button" class="theme-chip" data-theme="night">🌃 Ночь</button>
+          </div>
 
-          <div class="menu-nav-grid">
+          <div class="menu-nav-grid menu-nav-grid-3">
             <button type="button" class="menu-nav-btn" id="btnOpenGarage">🏎️ ГАРАЖ</button>
-            <button type="button" class="menu-nav-btn" id="btnOpenMaps">🗺️ КАРТЫ И ТРАССЫ</button>
+            <button type="button" class="menu-nav-btn" id="btnOpenMaps">🗺️ КАРТЫ</button>
+            <button type="button" class="menu-nav-btn" id="btnOpenQuests">🎯 ЗАДАНИЯ <span class="nav-badge" id="questsBadge">0/3</span></button>
           </div>
 
           <div class="tips-box">
@@ -86,9 +118,9 @@
 
       <div class="overlay-backdrop" id="garageModal">
         <div class="modal-card">
-          <div class="title-badge">🏎️ Гараж</div>
+          <div class="title-badge" id="garageBadge">🏎️ Гараж</div>
           <h2 class="modal-title">Выбор автомобиля</h2>
-          <p class="modal-subtitle">
+          <p class="modal-subtitle" id="garageSub">
             У каждой модели свой силуэт кузова, детали и характер управления.
           </p>
 
@@ -107,6 +139,30 @@
 
           <div class="selector-grid" id="garageCarGrid"></div>
 
+          <div class="upgrade-box" id="garageUpgradeBox">
+            <div class="upgrade-head">
+              <div>
+                <div class="upgrade-title" id="upgradeTitle">Улучшения авто</div>
+                <div class="upgrade-sub" id="upgradeSub">Купите авто, чтобы прокачивать его</div>
+              </div>
+              <span class="upgrade-badge" id="upgradeLevelBadge">Ур. 0/3</span>
+            </div>
+            <div class="upgrade-grid">
+              <button type="button" class="upgrade-btn" id="btnUpgradeEngine">
+                <span>⚙️ Двигатель</span>
+                <strong id="upgradeEngineCost">—</strong>
+              </button>
+              <button type="button" class="upgrade-btn" id="btnUpgradeHandling">
+                <span>🛞 Подвеска</span>
+                <strong id="upgradeHandlingCost">—</strong>
+              </button>
+              <button type="button" class="upgrade-btn" id="btnUpgradeMagnet">
+                <span>🧲 Сборщик</span>
+                <strong id="upgradeMagnetCost">—</strong>
+              </button>
+            </div>
+          </div>
+
           <div class="action-row">
             <button type="button" class="btn-primary" id="btnGarageAction">ВЫБРАНО В ЗАЕЗД</button>
             <button type="button" class="btn-secondary" id="btnCloseGarage">НАЗАД</button>
@@ -116,9 +172,9 @@
 
       <div class="overlay-backdrop" id="mapsModal">
         <div class="modal-card">
-          <div class="title-badge">🗺️ Карты и трассы</div>
+          <div class="title-badge" id="mapsBadge">🗺️ Карты и трассы</div>
           <h2 class="modal-title">Выбор трассы и света</h2>
-          <p class="modal-subtitle">
+          <p class="modal-subtitle" id="mapsSub">
             Каждая трасса меняет окружение и звучание спокойной музыки.
           </p>
 
@@ -137,7 +193,7 @@
 
           <div class="selector-grid" id="mapsGrid"></div>
 
-          <div class="section-label">Время суток</div>
+          <div class="section-label" id="mapsTimeLabel">Время суток</div>
           <div class="theme-selector" id="mapsThemeSelector">
             <button type="button" class="theme-chip active" data-theme="auto">🌗 Авто</button>
             <button type="button" class="theme-chip" data-theme="day">☀️ День</button>
@@ -152,13 +208,34 @@
         </div>
       </div>
 
+            <div class="overlay-backdrop" id="questsModal">
+        <div class="modal-card">
+          <div class="title-badge" id="questsBadgeTitle">🎯 Контракты и задания</div>
+          <h2 class="modal-title">Задания и награды</h2>
+          <p class="modal-subtitle" id="questsSub">
+            Выполняй контракты, чтобы получать монеты. Награды сбалансированы так, чтобы прокачка всех машин и трасс занимала время.
+          </p>
+
+          <div class="bank-bar">
+            <span>Банк: <strong id="questsCoins">0 🪙</strong></span>
+            <span id="questsProgressSummary">Выполнено: 0</span>
+          </div>
+
+          <div class="quests-list" id="questsList"></div>
+
+          <div class="action-row">
+            <button type="button" class="btn-secondary" id="btnCloseQuests">НАЗАД</button>
+          </div>
+        </div>
+      </div>
+
       <div class="overlay-backdrop" id="pauseModal">
         <div class="modal-card">
-          <div class="title-badge">⏸ Пауза</div>
+          <div class="title-badge" id="pauseBadge">⏸ Пауза</div>
           <h2 class="modal-title">Заезд приостановлен</h2>
           <p class="modal-subtitle">Можно сменить время суток, перейти в меню/гараж или продолжить заезд.</p>
 
-          <div class="section-label">Время суток</div>
+          <div class="section-label" id="pauseTimeLabel">Время суток</div>
           <div class="theme-selector" id="pauseThemeSelector">
             <button type="button" class="theme-chip" data-theme="auto">🌗 Авто</button>
             <button type="button" class="theme-chip" data-theme="day">☀️ День</button>
@@ -175,32 +252,32 @@
 
       <div class="overlay-backdrop" id="gameOverModal">
         <div class="modal-card">
-          <div class="title-badge">🏁 Заезд завершён</div>
+          <div class="title-badge" id="gameOverBadge">🏁 Заезд завершён</div>
           <h2 class="modal-title" id="gameOverTitle">Столкновение!</h2>
           <p class="modal-subtitle" id="gameOverSubtitle">Отличный рывок по встречной полосе.</p>
 
           <div class="stats-grid">
             <div class="stat-box">
-              <div class="k">Очки за заезд</div>
+              <div class="k" id="endScoreLabel">Очки за заезд</div>
               <div class="v" id="endScore">0</div>
             </div>
             <div class="stat-box">
-              <div class="k">Лучший результат</div>
+              <div class="k" id="endBestLabel">Лучший результат</div>
               <div class="v amber" id="endBest">0</div>
             </div>
             <div class="stat-box">
-              <div class="k">Собрано монет</div>
+              <div class="k" id="endCoinsLabel">Собрано монет</div>
               <div class="v amber" id="endCoins">0</div>
             </div>
             <div class="stat-box">
-              <div class="k">Обгоны вплотную</div>
+              <div class="k" id="endNearMissLabel">Обгоны вплотную</div>
               <div class="v" id="endNearMiss">0</div>
             </div>
           </div>
 
           <div class="action-row">
             <button type="button" class="btn-primary" id="btnRestart">ЕЩЁ ЗАЕЗД</button>
-            <button type="button" class="btn-secondary" id="btnEndMenu">В МЕНЮ</button>
+                        <button type="button" class="btn-secondary" id="btnEndMenu">В МЕНЮ</button>
           </div>
         </div>
       </div>

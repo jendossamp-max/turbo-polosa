@@ -150,7 +150,7 @@
 
       const tick = () => {
         if (this.muted || !this.ctx || !this.musicGain || this.activeMode !== mode) return;
-        if (this.ctx.state === 'suspended') {
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
           this.ctx.resume().catch(() => {});
         }
 

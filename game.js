@@ -6,7 +6,7 @@
   const MAP_IDS = Array.isArray(PACK.order) && PACK.order.length ? PACK.order : Object.keys(MAPS);
   const FIRST_MAP_ID = MAP_IDS[0] || 'winter';
 
-  const STORAGE_KEY = 'turbo_polosa_2d_v8';
+  const STORAGE_KEY = 'turbo_polosa_2d_v9';
   const memoryStorage = {};
   const CAR_IDS = ['apex', 'kunoichi', 'titan', 'valkyrie'];
   const THEME_MODES = ['auto', 'day', 'sunset', 'night'];
@@ -19,7 +19,11 @@
     selectedMap: FIRST_MAP_ID,
     ownedMaps: [FIRST_MAP_ID],
     themeMode: 'auto',
-    muted: false
+    lang: 'ru',
+    muted: false,
+    carUpgrades: {},
+    questStats: { totalCoinsEarned: 0, totalNearMiss: 0, totalTurboRuns: 0, totalDistanceKm: 0, totalRuns: 0 },
+    claimedQuests: []
   };
 
   function sanitizeStringArray(arr, allowed, fallback) {
@@ -51,7 +55,17 @@
         selectedMap: ownedMaps.includes(parsed.selectedMap) ? parsed.selectedMap : FIRST_MAP_ID,
         ownedMaps,
         themeMode: THEME_MODES.includes(parsed.themeMode) ? parsed.themeMode : 'auto',
-        muted: Boolean(parsed.muted)
+        lang: (parsed.lang === 'en' || parsed.lang === 'ru') ? parsed.lang : 'ru',
+        muted: Boolean(parsed.muted),
+        carUpgrades: (parsed.carUpgrades && typeof parsed.carUpgrades === 'object') ? parsed.carUpgrades : {},
+        questStats: {
+          totalCoinsEarned: Number.isFinite(parsed.questStats && parsed.questStats.totalCoinsEarned) ? Math.max(0, Math.floor(parsed.questStats.totalCoinsEarned)) : 0,
+          totalNearMiss: Number.isFinite(parsed.questStats && parsed.questStats.totalNearMiss) ? Math.max(0, Math.floor(parsed.questStats.totalNearMiss)) : 0,
+          totalTurboRuns: Number.isFinite(parsed.questStats && parsed.questStats.totalTurboRuns) ? Math.max(0, Math.floor(parsed.questStats.totalTurboRuns)) : 0,
+          totalDistanceKm: Number.isFinite(parsed.questStats && parsed.questStats.totalDistanceKm) ? Math.max(0, parsed.questStats.totalDistanceKm) : 0,
+          totalRuns: Number.isFinite(parsed.questStats && parsed.questStats.totalRuns) ? Math.max(0, Math.floor(parsed.questStats.totalRuns)) : 0
+        },
+        claimedQuests: Array.isArray(parsed.claimedQuests) ? parsed.claimedQuests.filter((x) => typeof x === 'string') : []
       };
     } catch (_err) {
       return { ...DEFAULT_SAVE };
@@ -68,14 +82,51 @@
 
   const save = loadSave();
 
+  function getCarName(car) {
+    if (!car) return '';
+    return save.lang === 'en' && car.nameEn ? car.nameEn : car.name;
+  }
+
+  function getCarTag(car) {
+    if (!car) return '';
+    return save.lang === 'en' && car.tagEn ? car.tagEn : car.tag;
+  }
+
+  function getCarDesc(car) {
+    if (!car) return '';
+    return save.lang === 'en' && car.descEn ? car.descEn : car.desc;
+  }
+
+  function getMapName(mapCfg) {
+    if (!mapCfg) return '';
+    return save.lang === 'en' && mapCfg.nameEn ? mapCfg.nameEn : mapCfg.name;
+  }
+
+  function getMapDesc(mapCfg) {
+    if (!mapCfg) return '';
+    return save.lang === 'en' && mapCfg.descEn ? mapCfg.descEn : mapCfg.desc;
+  }
+
+  function getQuestTitle(q) {
+    return save.lang === 'en' && q.titleEn ? q.titleEn : q.title;
+  }
+
+  function getQuestDesc(q) {
+    return save.lang === 'en' && q.descEn ? q.descEn : q.desc;
+  }
+
   const CARS = {
     apex: {
       id: 'apex',
       shape: 'fastback',
+      tuningTier: 1,
       name: 'APEX GT',
+      nameEn: 'APEX GT',
       tag: 'Фастбэк · Старт',
+      tagEn: 'Fastback · Starter',
       price: 0,
       desc: 'Плавный покатый кузов фастбэк и точный баланс управления',
+      descEn: 'Smooth fastback silhouette with balanced handling',
       bodyLight: '#38bdf8',
       bodyDark: '#0369a1',
       accent: '#7dd3fc',
@@ -92,11 +143,15 @@
     },
     kunoichi: {
       id: 'kunoichi',
-      shape: 'roadster',
+      shape: 'tuner',
+      tuningTier: 2,
       name: 'KUNOICHI R',
-      tag: 'Родстер · Турбо +30%',
-      price: 60,
-      desc: 'Узкий вытянутый родстер с острым носом, открытым кокпитом и антикрылом',
+      nameEn: 'KUNOICHI R',
+      tag: 'Тюнинг · Турбо +30%',
+      tagEn: 'Tuner · Turbo +30%',
+      price: 180,
+      desc: 'Заряженное купе с двойным спойлером, карбоновым сплиттером и капотом с жабрами',
+      descEn: ' Tuned coupe with twin wing, carbon splitter, and louvered hood',
       bodyLight: '#fb7185',
       bodyDark: '#be123c',
       accent: '#fda4af',
@@ -114,10 +169,14 @@
     titan: {
       id: 'titan',
       shape: 'muscle',
+      tuningTier: 3,
       name: 'TITAN V8',
+      nameEn: 'TITAN V8',
       tag: 'Маслкар · Монеты +20%',
-      price: 110,
+      tagEn: 'Muscle · Coins +20%',
+      price: 360,
       desc: 'Широкий квадратный маслкар с воздухозаборником на капоте и двойными полосами',
+      descEn: 'Wide muscle car with cowl scoop and twin racing stripes',
       bodyLight: '#fbbf24',
       bodyDark: '#b45309',
       accent: '#fde68a',
@@ -135,10 +194,14 @@
     valkyrie: {
       id: 'valkyrie',
       shape: 'hypercar',
+      tuningTier: 4,
       name: 'VALKYRIE X',
+      nameEn: 'VALKYRIE X',
       tag: 'Гиперкар · Прототип +35%',
-      price: 175,
-      desc: 'Стреловидный гиперкар с каплевидной кабиной, боковыми воздуховодами и спойлером',
+      tagEn: 'Hypercar · Prototype +35%',
+      price: 620,
+      desc: 'Топовый гиперкар с активным GT-крылом, диффузором, канардами и неоновой подсветкой',
+      descEn: 'Flagship hypercar with GT wing, diffuser, canards, and neon glow',
       bodyLight: '#c084fc',
       bodyDark: '#6b21a8',
       accent: '#e9d5ff',
@@ -155,7 +218,65 @@
     }
   };
 
+  const QUESTS = [
+    { id: 'coins_120', title: 'Первый капитал', titleEn: 'First Capital', desc: 'Соберите всего 120 монет за всё время', descEn: 'Collect 120 coins in total', metric: 'totalCoinsEarned', target: 120, reward: 45 },
+    { id: 'near_15', title: 'По краю полосы', titleEn: 'Edge Runner', desc: 'Совершите 15 обгонов вплотную', descEn: 'Pull off 15 near-misses', metric: 'totalNearMiss', target: 15, reward: 55 },
+    { id: 'turbo_6', title: 'Запах овердрайва', titleEn: 'Overdrive Rush', desc: 'Активируйте турбо 6 раз', descEn: 'Activate turbo 6 times', metric: 'totalTurboRuns', target: 6, reward: 65 },
+    { id: 'dist_12', title: 'Междугородний рейс', titleEn: 'Highway Hauler', desc: 'Проедьте суммарно 12 км', descEn: 'Drive 12 km in total', metric: 'totalDistanceKm', target: 12, reward: 85 },
+    { id: 'coins_500', title: 'Коллекционер', titleEn: 'Collector', desc: 'Соберите всего 500 монет за всё время', descEn: 'Collect 500 coins in total', metric: 'totalCoinsEarned', target: 500, reward: 120 },
+    { id: 'runs_25', title: 'Постоянный клиент', titleEn: 'Regular Driver', desc: 'Завершите 25 заездов', descEn: 'Finish 25 runs', metric: 'totalRuns', target: 25, reward: 140 },
+    { id: 'near_60', title: 'Король трафика', titleEn: 'Traffic King', desc: 'Совершите 60 обгонов вплотную', descEn: 'Pull off 60 near-misses', metric: 'totalNearMiss', target: 60, reward: 175 },
+    { id: 'coins_1400', title: 'Магнат автобана', titleEn: 'Highway Tycoon', desc: 'Соберите всего 1400 монет за всё время', descEn: 'Collect 1400 coins in total', metric: 'totalCoinsEarned', target: 1400, reward: 240 }
+  ];
+
+  function getQuestMetricValue(metric) {
+    const qs = save.questStats || {};
+    if (metric === 'totalDistanceKm') return Math.floor(qs.totalDistanceKm || 0);
+    return Math.floor(qs[metric] || 0);
+  }
+
+  function showQuestToast(text) {
+    let toast = document.getElementById('questToast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'questToast';
+      toast.className = 'quest-toast';
+      deviceFrame.appendChild(toast);
+    }
+    toast.textContent = text;
+    toast.classList.add('show');
+    window.clearTimeout(toast._timer);
+    toast._timer = window.setTimeout(() => toast.classList.remove('show'), 2300);
+  }
+
   const TRAFFIC_TYPES = [
+    {
+      kind: 'police',
+      wRatio: 0.7,
+      hRatio: 1.76,
+      speedMult: 0.92,
+      palettes: [
+        { top: '#f8fafc', bot: '#1e293b', glass: '#0f172a' }
+      ]
+    },
+    {
+      kind: 'ambulance',
+      wRatio: 0.75,
+      hRatio: 1.94,
+      speedMult: 0.84,
+      palettes: [
+        { top: '#ffffff', bot: '#dc2626', glass: '#1e293b' }
+      ]
+    },
+    {
+      kind: 'taxi',
+      wRatio: 0.68,
+      hRatio: 1.72,
+      speedMult: 0.78,
+      palettes: [
+        { top: '#facc15', bot: '#ca8a04', glass: '#1e293b' }
+      ]
+    },
     {
       kind: 'sedan',
       wRatio: 0.68,
@@ -168,36 +289,13 @@
       ]
     },
     {
-      kind: 'hatchback',
-      wRatio: 0.66,
-      hRatio: 1.54,
-      speedMult: 0.8,
-      palettes: [
-        { top: '#86efac', bot: '#15803d', glass: '#14532d' },
-        { top: '#fde68a', bot: '#d97706', glass: '#78350f' },
-        { top: '#cbd5e1', bot: '#475569', glass: '#1e293b' }
-      ]
-    },
-    {
       kind: 'suv',
       wRatio: 0.74,
       hRatio: 1.88,
       speedMult: 0.66,
       palettes: [
         { top: '#cbd5e1', bot: '#334155', glass: '#0f172a' },
-        { top: '#fdba74', bot: '#c2410c', glass: '#431407' },
-        { top: '#a5b4fc', bot: '#4338ca', glass: '#1e1b4b' }
-      ]
-    },
-    {
-      kind: 'coupe',
-      wRatio: 0.7,
-      hRatio: 1.68,
-      speedMult: 0.88,
-      palettes: [
-        { top: '#f9a8d4', bot: '#be185d', glass: '#500724' },
-        { top: '#67e8f9', bot: '#0e7490', glass: '#083344' },
-        { top: '#e5e7eb', bot: '#374151', glass: '#111827' }
+        { top: '#fdba74', bot: '#c2410c', glass: '#431407' }
       ]
     }
   ];
@@ -216,9 +314,12 @@
   const ui = {
     hudScore: document.getElementById('hudScore'),
     hudCombo: document.getElementById('hudCombo'),
+    hudRunCoins: document.getElementById('hudRunCoins'),
     hudCoins: document.getElementById('hudCoins'),
     turboFill: document.getElementById('turboFill'),
     btnTurbo: document.getElementById('btnTurbo'),
+    btnTurboSide: document.getElementById('btnTurboSide'),
+    turboSideLabel: document.getElementById('turboSideLabel'),
     buffsRow: document.getElementById('buffsRow'),
     btnHudSound: document.getElementById('btnHudSound'),
     btnHudPause: document.getElementById('btnHudPause'),
@@ -229,7 +330,10 @@
     menuBest: document.getElementById('menuBest'),
     menuCarLabel: document.getElementById('menuCarLabel'),
     menuMapLabel: document.getElementById('menuMapLabel'),
-    menuBonusTag: document.getElementById('menuBonusTag'),
+    menuGarageCount: document.getElementById('menuGarageCount'),
+    menuTotalCoinsVal: document.getElementById('menuTotalCoinsVal'),
+    menuBestVal: document.getElementById('menuBestVal'),
+    menuThemeSelector: document.getElementById('menuThemeSelector'),
     btnOpenGarage: document.getElementById('btnOpenGarage'),
     btnOpenMaps: document.getElementById('btnOpenMaps'),
     btnStart: document.getElementById('btnStart'),
@@ -240,6 +344,15 @@
     garagePreviewSpec: document.getElementById('garagePreviewSpec'),
     garageCarGrid: document.getElementById('garageCarGrid'),
     btnGarageAction: document.getElementById('btnGarageAction'),
+    upgradeTitle: document.getElementById('upgradeTitle'),
+    upgradeSub: document.getElementById('upgradeSub'),
+    upgradeLevelBadge: document.getElementById('upgradeLevelBadge'),
+    btnUpgradeEngine: document.getElementById('btnUpgradeEngine'),
+    upgradeEngineCost: document.getElementById('upgradeEngineCost'),
+    btnUpgradeHandling: document.getElementById('btnUpgradeHandling'),
+    upgradeHandlingCost: document.getElementById('upgradeHandlingCost'),
+    btnUpgradeMagnet: document.getElementById('btnUpgradeMagnet'),
+    upgradeMagnetCost: document.getElementById('upgradeMagnetCost'),
     btnCloseGarage: document.getElementById('btnCloseGarage'),
     mapsModal: document.getElementById('mapsModal'),
     mapsCoins: document.getElementById('mapsCoins'),
@@ -262,7 +375,14 @@
     endCoins: document.getElementById('endCoins'),
     endNearMiss: document.getElementById('endNearMiss'),
     btnRestart: document.getElementById('btnRestart'),
-    btnEndMenu: document.getElementById('btnEndMenu')
+    btnEndMenu: document.getElementById('btnEndMenu'),
+    btnOpenQuests: document.getElementById('btnOpenQuests'),
+    questsBadge: document.getElementById('questsBadge'),
+    questsModal: document.getElementById('questsModal'),
+    questsCoins: document.getElementById('questsCoins'),
+    questsProgressSummary: document.getElementById('questsProgressSummary'),
+    questsList: document.getElementById('questsList'),
+    btnCloseQuests: document.getElementById('btnCloseQuests')
   };
 
   const state = {
@@ -300,6 +420,8 @@
     shieldActive: false,
     magnetTimer: 0,
     magnetDuration: 7.0,
+    doubleCoinsTimer: 0,
+    doubleCoinsDuration: 8.0,
     trafficCooldown: 0.72,
     coinCooldown: 1.65,
     powerupCooldown: 9.5,
@@ -330,11 +452,349 @@
     updateSoundButton();
   });
 
+  function vibrate(pattern) {
+    if (sound.muted) return;
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(pattern);
+    } catch (_err) {}
+  }
+
+  function getCarUpgrades(carId) {
+    const raw = save.carUpgrades && save.carUpgrades[carId];
+    return {
+      engine: Math.max(0, Math.min(3, Math.floor((raw && raw.engine) || 0))),
+      handling: Math.max(0, Math.min(3, Math.floor((raw && raw.handling) || 0))),
+      magnet: Math.max(0, Math.min(3, Math.floor((raw && raw.magnet) || 0)))
+    };
+  }
+
+  function buyCarUpgrade(statKey) {
+    sound.ensureContext();
+    const car = CARS[state.inspectedCar] || CARS.apex;
+    if (!save.ownedCars.includes(car.id)) return;
+    if (!save.carUpgrades) save.carUpgrades = {};
+    const cur = getCarUpgrades(car.id);
+    const lvl = cur[statKey];
+    if (lvl >= 3) return;
+    const cost = (lvl + 1) * 75;
+    if (save.totalCoins < cost) return;
+    save.totalCoins -= cost;
+    cur[statKey] = lvl + 1;
+    save.carUpgrades[car.id] = cur;
+    saveState(save);
+    sound.playPowerup();
+    renderGarageUI();
+    renderMenuSummary();
+    updateHud(true);
+  }
+
+
+  const I18N = {
+    ru: {
+      titleBadge: '⚡ 2D Аркадный Раннер',
+      title: 'Турбо Полоса',
+      subtitle: 'Лавируй между встречными машинами, лови монеты, обгоняй вплотную и запускай турбо-овердрайв.',
+      bankPrefix: 'Банк монет:',
+      recordPrefix: 'Рекорд:',
+      totalBank: 'Общий банк',
+      bestScore: 'Рекорд очков',
+      langLabel: 'Язык / Language',
+      timeLabel: 'Время суток',
+      garageBtn: '🏎️ ГАРАЖ',
+      mapsBtn: '🗺️ КАРТЫ',
+      questsBtn: '🎯 ЗАДАНИЯ',
+      startBtn: 'ПОЕХАЛИ',
+      steerLeft: '◀ ВЛЕВО',
+      steerRight: 'ВПРАВО ▶',
+      scoreLabel: 'Очки',
+      garageTitle: 'Выбор автомобиля',
+      garageSub: 'У каждой модели свой тюнинг, обвес и характер управления.',
+      mapsTitle: 'Выбор трассы и света',
+      mapsSub: 'Каждая трасса меняет окружение и звучание спокойной музыки.',
+      questsTitle: 'Задания и награды',
+      questsSub: 'Выполняй контракты, чтобы получать монеты.',
+      pauseTitle: 'Заезд приостановлен',
+      pauseSub: 'Можно сменить время суток, перейти в меню/гараж или продолжить заезд.',
+      resumeBtn: 'ПРОДОЛЖИТЬ',
+      menuBtn: 'МЕНЮ',
+      restartBtn: 'ЕЩЁ ЗАЕЗД',
+      endMenuBtn: 'В МЕНЮ',
+      backBtn: 'НАЗАД',
+      inRacePrefix: 'В заезде:',
+      trackPrefix: 'Трасса:',
+      carsCount: 'Авто',
+      mapsCount: 'Карт',
+      lightAuto: 'Авто',
+      lightDay: 'День',
+      lightSunset: 'Закат',
+      lightNight: 'Ночь',
+      docTitle: 'Турбо Полоса — Мобильная 2D Гонка',
+      tipsHtml: '<strong>Управление:</strong> свайп влево/вправо, тап по краям экрана или кнопки внизу; на ПК — <strong>← / →</strong> или <strong>A / D</strong>, <strong>Space</strong> — турбо, <strong>P / Esc</strong> — пауза, <strong>M</strong> — звук.',
+      garageBadge: '🏎️ Гараж',
+      garageSub: 'У каждой модели свой силуэт кузова, детали и характер управления.',
+      mapsBadge: '🗺️ Карты и трассы',
+      mapsSub: 'Каждая трасса меняет окружение и звучание спокойной музыки.',
+      questsBadgeTitle: '🎯 Контракты и задания',
+      questsSub: 'Выполняй контракты, чтобы получать монеты. Награды сбалансированы так, чтобы прокачка всех машин и трасс занимала время.',
+      pauseBadge: '⏸ Пауза',
+      gameOverBadge: '🏁 Заезд завершён',
+      endScoreLabel: 'Очки за заезд',
+      endBestLabel: 'Лучший результат',
+      endCoinsLabel: 'Собрано монет',
+      endNearMissLabel: 'Обгоны вплотную',
+      inRacePrefix: 'В заезде:',
+      activeTag: 'Активна',
+      openTag: 'Открыто',
+      inCarTag: 'В заезде',
+      steeringSpec: 'Руль',
+      coinsMultSpec: 'Монеты',
+      upgradesTitle: 'Улучшения',
+      upgradesLockedSub: 'Купите авто, чтобы прокачивать его',
+      upgradesLevelPrefix: 'Ур.',
+      engineLabel: '⚙️ Двигатель',
+      handlingLabel: '🛞 Подвеска',
+      magnetLabel: '🧲 Сборщик',
+      lockedLabel: 'Закрыто',
+      maxLabel: 'МАКС',
+      selectedCarBtn: 'ВЫБРАНО В ЗАЕЗД',
+      selectCarBtn: 'ВЫБРАТЬ АВТО',
+      buyForBtn: 'КУПИТЬ ЗА',
+      needCoinsBtn: 'НУЖНО',
+      selectedMapBtn: 'ТРАССА ВЫБРАНА',
+      selectMapBtn: 'ВЫБРАТЬ ТРАССУ',
+      lightingPrefix: 'Освещение:',
+      rewardsPrefix: 'Наград:',
+      progressPrefix: 'Прогресс:',
+      claimedBtn: 'Получено',
+      claimBtn: 'Забрать',
+      inProgressBtn: 'В процессе',
+      turboOverdrive: 'ТУРБО ОВЕРДРАЙВ!',
+      nearMissPopup: 'NEAR MISS',
+      ramPopup: 'ТАРАН!',
+      shieldSavedPopup: 'ЩИТ СПАС!',
+      crashTitle: 'Столкновение!',
+      crashSub: 'Будь внимательнее на встречных полосах.',
+      shieldActivePopup: 'ЩИТ АКТИВЕН',
+      magnetPopup: 'МАГНИТ!',
+      doubleCoinsPopup: 'X2 МОНЕТЫ!',
+      turboTimeSuffix: 'с',
+      turboReadyBtn: 'ТУРБО ГОТОВО!',
+      turboReadyShort: 'ГОТОВО',
+      turboPrefix: 'ТУРБО',
+      buffShield: '🛡 Щит',
+      buffMagnet: '🧲 Магнит',
+      buffDouble: '🪙 X2 Монеты',
+      buffOverdrive: '⚡ Овердрайв'
+    },
+    en: {
+      titleBadge: '⚡ 2D Arcade Runner',
+      title: 'Turbo Lane',
+      subtitle: 'Weave through oncoming traffic, grab coins, pull off near-misses, and fire up turbo overdrive.',
+      bankPrefix: 'Coin bank:',
+      recordPrefix: 'Best:',
+      totalBank: 'Total Bank',
+      bestScore: 'Best Score',
+      langLabel: 'Language / Язык',
+      timeLabel: 'Time of Day',
+      garageBtn: '🏎️ GARAGE',
+      mapsBtn: '🗺️ TRACKS',
+      questsBtn: '🎯 QUESTS',
+      startBtn: 'LET’S GO',
+      steerLeft: '◀ LEFT',
+      steerRight: 'RIGHT ▶',
+      scoreLabel: 'Score',
+      garageTitle: 'Choose Your Car',
+      garageSub: 'Each car has its own tuning kit, aero parts, and handling feel.',
+      mapsTitle: 'Track & Lighting',
+      mapsSub: 'Each track changes the scenery and calm synth groove.',
+      questsTitle: 'Quests & Rewards',
+      questsSub: 'Complete contracts to earn extra coins.',
+      pauseTitle: 'Race Paused',
+      pauseSub: 'Switch time of day, return to menu/garage, or resume the run.',
+      resumeBtn: 'RESUME',
+      menuBtn: 'MENU',
+      restartBtn: 'RACE AGAIN',
+      endMenuBtn: 'TO MENU',
+      backBtn: 'BACK',
+      inRacePrefix: 'Active:',
+      trackPrefix: 'Track:',
+      carsCount: 'Cars',
+      mapsCount: 'Tracks',
+      lightAuto: 'Auto',
+      lightDay: 'Day',
+      lightSunset: 'Sunset',
+      lightNight: 'Night',
+      docTitle: 'Turbo Lane — Mobile 2D Racer',
+      tipsHtml: '<strong>Controls:</strong> swipe left/right, tap screen edges, or use bottom buttons; desktop — <strong>← / →</strong> or <strong>A / D</strong>, <strong>Space</strong> — turbo, <strong>P / Esc</strong> — pause, <strong>M</strong> — sound.',
+      garageBadge: '🏎️ Garage',
+      garageSub: 'Each car has its own body silhouette, aero details, and handling feel.',
+      mapsBadge: '🗺️ Maps & Tracks',
+      mapsSub: 'Each track changes the scenery and calm synth groove.',
+      questsBadgeTitle: '🎯 Contracts & Quests',
+      questsSub: 'Complete contracts to earn coins. Rewards are balanced for steady progression.',
+      pauseBadge: '⏸ Pause',
+      gameOverBadge: '🏁 Run Finished',
+      endScoreLabel: 'Run Score',
+      endBestLabel: 'Best Score',
+      endCoinsLabel: 'Coins Earned',
+      endNearMissLabel: 'Near Misses',
+      inRacePrefix: 'Active:',
+      activeTag: 'Active',
+      openTag: 'Owned',
+      inCarTag: 'Equipped',
+      steeringSpec: 'Handling',
+      coinsMultSpec: 'Coins',
+      upgradesTitle: 'Upgrades',
+      upgradesLockedSub: 'Buy the car to unlock upgrades',
+      upgradesLevelPrefix: 'Lv.',
+      engineLabel: '⚙️ Engine',
+      handlingLabel: '🛞 Handling',
+      magnetLabel: '🧲 Magnet',
+      lockedLabel: 'Locked',
+      maxLabel: 'MAX',
+      selectedCarBtn: 'EQUIPPED',
+      selectCarBtn: 'SELECT CAR',
+      buyForBtn: 'BUY FOR',
+      needCoinsBtn: 'NEED',
+      selectedMapBtn: 'TRACK SELECTED',
+      selectMapBtn: 'SELECT TRACK',
+      lightingPrefix: 'Lighting:',
+      rewardsPrefix: 'Claimed:',
+      progressPrefix: 'Progress:',
+      claimedBtn: 'Claimed',
+      claimBtn: 'Claim',
+      inProgressBtn: 'In progress',
+      turboOverdrive: 'TURBO OVERDRIVE!',
+      nearMissPopup: 'NEAR MISS',
+      ramPopup: 'SMASH!',
+      shieldSavedPopup: 'SHIELD SAVED!',
+      crashTitle: 'Crash!',
+      crashSub: 'Watch out for oncoming traffic.',
+      shieldActivePopup: 'SHIELD ACTIVE',
+      magnetPopup: 'MAGNET!',
+      doubleCoinsPopup: 'X2 COINS!',
+      turboTimeSuffix: 's',
+      turboReadyBtn: 'TURBO READY!',
+      turboReadyShort: 'READY',
+      turboPrefix: 'TURBO',
+      buffShield: '🛡 Shield',
+      buffMagnet: '🧲 Magnet',
+      buffDouble: '🪙 X2 Coins',
+      buffOverdrive: '⚡ Overdrive'
+    }
+  };
+
+  function t(key) {
+    const lang = save.lang === 'en' ? 'en' : 'ru';
+    return (I18N[lang] && I18N[lang][key]) || I18N.ru[key] || key;
+  }
+
+  function applyLanguage() {
+    const lang = save.lang === 'en' ? 'en' : 'ru';
+    document.documentElement.lang = lang;
+    const topBtn = document.getElementById('topLangBtn');
+    const topMenu = document.getElementById('topLangMenu');
+    if (topBtn) topBtn.textContent = lang === 'en' ? 'EN' : 'RU';
+    if (topMenu) {
+      topMenu.querySelectorAll('.top-lang-option').forEach((opt) => {
+        opt.classList.toggle('active', opt.dataset.lang === lang);
+      });
+    }
+    const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    const scoreLbl = document.querySelector('#hudTop .hud-pill .label');
+    if (scoreLbl) scoreLbl.textContent = t('scoreLabel');
+    ui.btnLeft.innerHTML = t('steerLeft');
+    ui.btnRight.innerHTML = t('steerRight');
+    const titleBadge = document.querySelector('#startModal .title-badge');
+    if (titleBadge) titleBadge.textContent = t('titleBadge');
+    setText('langLabel', t('langLabel'));
+    setText('timeLabel', t('timeLabel'));
+    const startTitle = document.querySelector('#startModal .modal-title');
+    if (startTitle) startTitle.textContent = t('title');
+    const startSub = document.querySelector('#startModal .modal-subtitle');
+    if (startSub) startSub.textContent = t('subtitle');
+    const totalBankLbl = document.querySelector('#menuTotalCoinsVal')?.parentElement?.querySelector('.k');
+    if (totalBankLbl) totalBankLbl.textContent = t('totalBank');
+    const bestLbl = document.querySelector('#menuBestVal')?.parentElement?.querySelector('.k');
+    if (bestLbl) bestLbl.textContent = t('bestScore');
+    if (ui.btnOpenGarage) ui.btnOpenGarage.textContent = t('garageBtn');
+    if (ui.btnOpenMaps) ui.btnOpenMaps.textContent = t('mapsBtn');
+    if (ui.btnOpenQuests) {
+      const badge = ui.questsBadge;
+      ui.btnOpenQuests.innerHTML = `${t('questsBtn')} <span class="nav-badge" id="questsBadge">${badge ? badge.textContent : '0/8'}</span>`;
+      ui.questsBadge = document.getElementById('questsBadge');
+    }
+    if (ui.btnStart) ui.btnStart.textContent = t('startBtn');
+    const garageTitle = document.querySelector('#garageModal .modal-title');
+    if (garageTitle) garageTitle.textContent = t('garageTitle');
+    const garageSub = document.querySelector('#garageModal .modal-subtitle');
+    if (garageSub) garageSub.textContent = t('garageSub');
+    if (ui.btnCloseGarage) ui.btnCloseGarage.textContent = t('backBtn');
+    const mapsTitle = document.querySelector('#mapsModal .modal-title');
+    if (mapsTitle) mapsTitle.textContent = t('mapsTitle');
+    const mapsSub = document.querySelector('#mapsModal .modal-subtitle');
+    if (mapsSub) mapsSub.textContent = t('mapsSub');
+    if (ui.btnCloseMaps) ui.btnCloseMaps.textContent = t('backBtn');
+    const questsTitle = document.querySelector('#questsModal .modal-title');
+    if (questsTitle) questsTitle.textContent = t('questsTitle');
+    const questsSub = document.querySelector('#questsModal .modal-subtitle');
+    if (questsSub) questsSub.textContent = t('questsSub');
+    if (ui.btnCloseQuests) ui.btnCloseQuests.textContent = t('backBtn');
+    const pauseTitle = document.querySelector('#pauseModal .modal-title');
+    if (pauseTitle) pauseTitle.textContent = t('pauseTitle');
+    const pauseSub = document.querySelector('#pauseModal .modal-subtitle');
+    if (pauseSub) pauseSub.textContent = t('pauseSub');
+    if (ui.btnResume) ui.btnResume.textContent = t('resumeBtn');
+    if (ui.btnPauseMenu) ui.btnPauseMenu.textContent = t('menuBtn');
+    if (ui.btnRestart) ui.btnRestart.textContent = t('restartBtn');
+    if (ui.btnEndMenu) ui.btnEndMenu.textContent = t('endMenuBtn');
+    document.title = t('docTitle');
+    const setHtml = (sel, html) => { const el = document.querySelector(sel); if (el) el.innerHTML = html; };
+    setHtml('#startModal .tips-box', t('tipsHtml'));
+    setText('garageBadge', t('garageBadge'));
+    setText('garageSub', t('garageSub'));
+    setText('mapsBadge', t('mapsBadge'));
+    setText('mapsSub', t('mapsSub'));
+    setText('questsBadgeTitle', t('questsBadgeTitle'));
+    setText('questsSub', t('questsSub'));
+    setText('pauseBadge', t('pauseBadge'));
+    setText('pauseTimeLabel', t('timeLabel'));
+    setText('mapsTimeLabel', t('timeLabel'));
+    setText('gameOverBadge', t('gameOverBadge'));
+    setText('endScoreLabel', t('endScoreLabel'));
+    setText('endBestLabel', t('endBestLabel'));
+    setText('endCoinsLabel', t('endCoinsLabel'));
+    setText('endNearMissLabel', t('endNearMissLabel'));
+    const themeChips = document.querySelectorAll('.theme-chip');
+    themeChips.forEach((chip) => {
+      const m = chip.dataset.theme;
+      if (m === 'auto') chip.textContent = `🌗 ${t('lightAuto')}`;
+      else if (m === 'day') chip.textContent = `☀️ ${t('lightDay')}`;
+      else if (m === 'sunset') chip.textContent = `🌅 ${t('lightSunset')}`;
+      else if (m === 'night') chip.textContent = `🌃 ${t('lightNight')}`;
+    });
+    const engSpan = ui.btnUpgradeEngine && ui.btnUpgradeEngine.querySelector('span');
+    const hanSpan = ui.btnUpgradeHandling && ui.btnUpgradeHandling.querySelector('span');
+    const magSpan = ui.btnUpgradeMagnet && ui.btnUpgradeMagnet.querySelector('span');
+    if (engSpan) engSpan.textContent = t('engineLabel');
+    if (hanSpan) hanSpan.textContent = t('handlingLabel');
+    if (magSpan) magSpan.textContent = t('magnetLabel');
+    renderMenuSummary();
+    if (state.phase === 'gameover') {
+      ui.gameOverTitle.textContent = t('crashTitle');
+      ui.gameOverSubtitle.textContent = t('crashSub');
+    }
+    if (state.activeSubModal === 'garage') renderGarageUI();
+    if (state.activeSubModal === 'maps') renderMapsUI();
+    if (state.activeSubModal === 'quests') renderQuestsUI();
+    updateHud(true);
+  }
+
   function getCurrentCar() { return CARS[save.selectedCar] || CARS.apex; }
   function getCurrentMap() { return MAPS[save.selectedMap] || MAPS[FIRST_MAP_ID]; }
 
   function syncThemeChips() {
-    [ui.mapsThemeSelector, ui.pauseThemeSelector].forEach((group) => {
+    [ui.menuThemeSelector, ui.mapsThemeSelector, ui.pauseThemeSelector].forEach((group) => {
       if (!group) return;
       group.querySelectorAll('.theme-chip').forEach((chip) => {
         chip.classList.toggle('active', chip.dataset.theme === save.themeMode);
@@ -390,9 +850,25 @@
     state.activeSubModal = name;
     ui.garageModal.classList.toggle('open', name === 'garage');
     ui.mapsModal.classList.toggle('open', name === 'maps');
+    if (ui.questsModal) ui.questsModal.classList.toggle('open', name === 'quests');
     if (name === 'garage') { state.inspectedCar = save.selectedCar; renderGarageUI(); }
     else if (name === 'maps') { state.inspectedMap = save.selectedMap; renderMapsUI(); }
+    else if (name === 'quests') { renderQuestsUI(); }
     sound.syncMusicState();
+  }
+
+  function syncLangButtonVisibility() {
+    const isMenu = state.phase === 'menu';
+    const topBtn = document.getElementById('topLangBtn');
+    const topMenu = document.getElementById('topLangMenu');
+    if (topBtn) topBtn.classList.toggle('hidden-in-race', !isMenu);
+    if (topMenu) {
+      topMenu.classList.toggle('hidden-in-race', !isMenu);
+      if (!isMenu) {
+        topMenu.classList.remove('open');
+        if (topBtn) topBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
   }
 
   function setPhase(nextPhase) {
@@ -404,13 +880,17 @@
     ui.gameOverModal.classList.toggle('open', nextPhase === 'gameover');
     ui.garageModal.classList.remove('open');
     ui.mapsModal.classList.remove('open');
+    if (ui.questsModal) ui.questsModal.classList.remove('open');
 
     if (nextPhase !== 'playing') {
       state.leftHeld = false; state.rightHeld = false;
       ui.btnLeft.classList.remove('pressed'); ui.btnRight.classList.remove('pressed');
     }
-    if (nextPhase === 'menu') renderMenuSummary();
-    else if (nextPhase === 'gameover') {
+    if (nextPhase === 'menu') {
+      renderMenuSummary();
+      syncLangButtonVisibility();
+    } else if (nextPhase === 'gameover') {
+      syncLangButtonVisibility();
       ui.endScore.textContent = String(Math.floor(state.score));
       ui.endBest.textContent = String(save.bestScore);
       ui.endCoins.textContent = String(state.runCoins);
@@ -419,16 +899,82 @@
     sound.syncMusicState();
   }
 
+  function updateQuestsBadge() {
+    if (!ui.questsBadge) return;
+    const claimed = new Set(save.claimedQuests || []);
+    const claimable = QUESTS.filter((q) => !claimed.has(q.id) && getQuestMetricValue(q.metric) >= q.target).length;
+    if (claimable > 0) {
+      ui.questsBadge.textContent = `+${claimable}`;
+      ui.questsBadge.classList.add('claimable');
+    } else {
+      ui.questsBadge.textContent = `${claimed.size}/${QUESTS.length}`;
+      ui.questsBadge.classList.remove('claimable');
+    }
+  }
+
+  function renderQuestsUI() {
+    if (!ui.questsList) return;
+    const claimed = new Set(save.claimedQuests || []);
+    if (ui.questsCoins) ui.questsCoins.textContent = `${save.totalCoins} 🪙`;
+    if (ui.questsProgressSummary) ui.questsProgressSummary.textContent = `${t('rewardsPrefix')} ${claimed.size}/${QUESTS.length}`;
+    updateQuestsBadge();
+
+    ui.questsList.innerHTML = '';
+    QUESTS.forEach((q) => {
+      const cur = Math.min(q.target, getQuestMetricValue(q.metric));
+      const isClaimed = claimed.has(q.id);
+      const isReady = !isClaimed && getQuestMetricValue(q.metric) >= q.target;
+      const pct = Math.max(0, Math.min(100, Math.round((cur / q.target) * 100)));
+
+      const card = document.createElement('div');
+      card.className = `quest-card${isReady ? ' ready' : ''}`;
+      card.innerHTML = `
+        <div class="quest-top">
+          <div>
+            <div class="quest-title">${getQuestTitle(q)}</div>
+            <div class="quest-desc">${getQuestDesc(q)}</div>
+          </div>
+          <div class="quest-reward">+${q.reward} 🪙</div>
+        </div>
+        <div class="quest-bar-wrap"><div class="quest-bar-fill" style="width:${pct}%"></div></div>
+        <div class="quest-bottom">
+          <span>${t('progressPrefix')} ${cur} / ${q.target}</span>
+          <button type="button" class="quest-claim-btn" ${isReady ? '' : 'disabled'}>${isClaimed ? t('claimedBtn') : isReady ? t('claimBtn') : t('inProgressBtn')}</button>
+        </div>
+      `;
+      const btn = card.querySelector('.quest-claim-btn');
+      if (btn && isReady) {
+        btn.addEventListener('click', () => {
+          sound.ensureContext();
+          if (!save.claimedQuests) save.claimedQuests = [];
+          if (save.claimedQuests.includes(q.id)) return;
+          save.claimedQuests.push(q.id);
+          save.totalCoins += q.reward;
+          saveState(save);
+          sound.playPowerup();
+          showQuestToast(`+${q.reward} 🪙 · ${getQuestTitle(q)}`);
+          renderQuestsUI();
+          renderMenuSummary();
+          updateHud(true);
+        });
+      }
+      ui.questsList.appendChild(card);
+    });
+  }
+
   function renderMenuSummary() {
     const car = getCurrentCar();
     const map = getCurrentMap();
     const light = getEffectiveLighting();
-    const lightLabels = { day: 'День', sunset: 'Закат', night: 'Ночь' };
+    const lightLabels = { day: t('lightDay'), sunset: t('lightSunset'), night: t('lightNight') };
     ui.menuCoins.textContent = `${save.totalCoins} 🪙`;
-    ui.menuBest.textContent = `Рекорд: ${save.bestScore}`;
-    ui.menuCarLabel.textContent = car.name;
-    ui.menuMapLabel.textContent = `Трасса: ${map.name} · ${lightLabels[light.mode] || 'Авто'}`;
-    ui.menuBonusTag.textContent = `Монеты ×${car.coinChanceMult.toFixed(2)}`;
+    ui.menuBest.textContent = `${t('recordPrefix')} ${save.bestScore}`;
+    if (ui.menuTotalCoinsVal) ui.menuTotalCoinsVal.textContent = `${save.totalCoins} 🪙`;
+    if (ui.menuBestVal) ui.menuBestVal.textContent = String(save.bestScore);
+    if (ui.menuGarageCount) ui.menuGarageCount.textContent = `${t('carsCount')}: ${save.ownedCars.length}/${CAR_IDS.length} · ${t('mapsCount')}: ${save.ownedMaps.length}/${MAP_IDS.length}`;
+    ui.menuCarLabel.textContent = getCarName(car);
+    updateQuestsBadge();
+    ui.menuMapLabel.textContent = `${t('trackPrefix')} ${getMapName(map)} · ${lightLabels[light.mode] || t('lightAuto')}`;
   }
 
   function renderGarageUI() {
@@ -436,9 +982,9 @@
     const owned = save.ownedCars.includes(car.id);
     const selected = save.selectedCar === car.id;
     ui.garageCoins.textContent = `${save.totalCoins} 🪙`;
-    ui.garageSelectedName.textContent = `В заезде: ${getCurrentCar().name}`;
-    ui.garagePreviewTitle.textContent = `${car.name} · ${car.tag}`;
-    ui.garagePreviewSpec.textContent = `Руль ${Math.round((car.laneSpeed / 18.2) * 100)}% · Монеты ×${car.coinChanceMult.toFixed(2)}`;
+    ui.garageSelectedName.textContent = `${t('inRacePrefix')} ${getCarName(getCurrentCar())}`;
+    ui.garagePreviewTitle.textContent = `${getCarName(car)} · ${getCarTag(car)}`;
+    ui.garagePreviewSpec.textContent = `${t('steeringSpec')} ${Math.round((car.laneSpeed / 18.2) * 100)}% · ${t('coinsMultSpec')} ×${car.coinChanceMult.toFixed(2)}`;
 
     ui.garageCarGrid.innerHTML = '';
     CAR_IDS.forEach((id) => {
@@ -450,8 +996,8 @@
       btn.type = 'button';
       btn.className = `item-card${isInspected || isSelected ? ' selected' : ''}`;
       const tagClass = !isOwned ? 'item-tag price' : 'item-tag';
-      const tagText = !isOwned ? `${item.price} 🪙` : isSelected ? 'В заезде' : 'Открыто';
-      btn.innerHTML = `<div class="item-top"><span class="item-swatch" style="background: linear-gradient(90deg, ${item.bodyLight}, ${item.bodyDark});"></span><span class="${tagClass}">${tagText}</span></div><div class="item-name">${item.name}</div><div class="item-desc">${item.desc}</div>`;
+      const tagText = !isOwned ? `${item.price} 🪙` : isSelected ? t('inCarTag') : t('openTag');
+      btn.innerHTML = `<div class="item-top"><span class="item-swatch" style="background: linear-gradient(90deg, ${item.bodyLight}, ${item.bodyDark});"></span><span class="${tagClass}">${tagText}</span></div><div class="item-name">${getCarName(item)}</div><div class="item-desc">${getCarDesc(item)}</div>`;
       btn.addEventListener('click', () => {
         sound.ensureContext();
         state.inspectedCar = id;
@@ -463,10 +1009,33 @@
       ui.garageCarGrid.appendChild(btn);
     });
 
-    if (selected) { ui.btnGarageAction.textContent = 'ВЫБРАНО В ЗАЕЗД'; ui.btnGarageAction.disabled = false; }
-    else if (owned) { ui.btnGarageAction.textContent = 'ВЫБРАТЬ АВТО'; ui.btnGarageAction.disabled = false; }
-    else if (save.totalCoins >= car.price) { ui.btnGarageAction.textContent = `КУПИТЬ ЗА ${car.price} 🪙`; ui.btnGarageAction.disabled = false; }
-    else { ui.btnGarageAction.textContent = `НУЖНО ${car.price} 🪙`; ui.btnGarageAction.disabled = true; }
+    const upg = getCarUpgrades(car.id);
+    const totalLvl = upg.engine + upg.handling + upg.magnet;
+    if (ui.upgradeTitle) ui.upgradeTitle.textContent = `${t('upgradesTitle')} ${getCarName(car)}`;
+    if (ui.upgradeLevelBadge) ui.upgradeLevelBadge.textContent = `${t('upgradesLevelPrefix')} ${totalLvl}/9`;
+    if (ui.upgradeSub) {
+      ui.upgradeSub.textContent = owned
+        ? (save.lang === 'en'
+          ? `Speed +${upg.engine * 6}% · Steering +${upg.handling * 10}% · Magnet: lv.${upg.magnet}`
+          : `Скорость +${upg.engine * 6}% · Руль +${upg.handling * 10}% · Сборщик: ур.${upg.magnet} (пассив. + бафф)`)
+        : t('upgradesLockedSub');
+    }
+    const configBtn = (btn, costEl, lvl) => {
+      if (!btn || !costEl) return;
+      if (!owned) { btn.disabled = true; costEl.textContent = t('lockedLabel'); return; }
+      if (lvl >= 3) { btn.disabled = true; costEl.textContent = t('maxLabel'); return; }
+      const cost = (lvl + 1) * 75;
+      costEl.textContent = `${cost} 🪙 · ${lvl}/3`;
+      btn.disabled = save.totalCoins < cost;
+    };
+    configBtn(ui.btnUpgradeEngine, ui.upgradeEngineCost, upg.engine);
+    configBtn(ui.btnUpgradeHandling, ui.upgradeHandlingCost, upg.handling);
+    configBtn(ui.btnUpgradeMagnet, ui.upgradeMagnetCost, upg.magnet);
+
+    if (selected) { ui.btnGarageAction.textContent = t('selectedCarBtn'); ui.btnGarageAction.disabled = false; }
+    else if (owned) { ui.btnGarageAction.textContent = t('selectCarBtn'); ui.btnGarageAction.disabled = false; }
+    else if (save.totalCoins >= car.price) { ui.btnGarageAction.textContent = `${t('buyForBtn')} ${car.price} 🪙`; ui.btnGarageAction.disabled = false; }
+    else { ui.btnGarageAction.textContent = `${t('needCoinsBtn')} ${car.price} 🪙`; ui.btnGarageAction.disabled = true; }
   }
 
   function onGarageActionClick() {
@@ -482,11 +1051,11 @@
     const owned = save.ownedMaps.includes(map.id);
     const selected = save.selectedMap === map.id;
     const light = getEffectiveLighting();
-    const lightNames = { day: 'День', sunset: 'Закат', night: 'Ночь' };
+    const lightNames = { day: t('lightDay'), sunset: t('lightSunset'), night: t('lightNight') };
     ui.mapsCoins.textContent = `${save.totalCoins} 🪙`;
-    ui.mapsSelectedName.textContent = `В заезде: ${getCurrentMap().name}`;
-    ui.mapPreviewTitle.textContent = map.name;
-    ui.mapPreviewLight.textContent = `Освещение: ${lightNames[light.mode] || 'Авто'}`;
+    ui.mapsSelectedName.textContent = `${t('inRacePrefix')} ${getMapName(getCurrentMap())}`;
+    ui.mapPreviewTitle.textContent = getMapName(map);
+    ui.mapPreviewLight.textContent = `${t('lightingPrefix')} ${lightNames[light.mode] || t('lightAuto')}`;
 
     ui.mapsGrid.innerHTML = '';
     MAP_IDS.forEach((id) => {
@@ -499,8 +1068,8 @@
       btn.type = 'button';
       btn.className = `item-card${isInspected || isSelected ? ' selected' : ''}`;
       const tagClass = !isOwned ? 'item-tag price' : 'item-tag';
-      const tagText = !isOwned ? `${item.price} 🪙` : isSelected ? 'Активна' : 'Открыта';
-      btn.innerHTML = `<div class="item-top"><span class="item-swatch" style="background: linear-gradient(90deg, ${item.grassA}, ${item.roadTop});"></span><span class="${tagClass}">${tagText}</span></div><div class="item-name">${item.name}</div><div class="item-desc">${item.desc}</div>`;
+      const tagText = !isOwned ? `${item.price} 🪙` : isSelected ? t('activeTag') : t('openTag');
+      btn.innerHTML = `<div class="item-top"><span class="item-swatch" style="background: linear-gradient(90deg, ${item.grassA}, ${item.roadTop});"></span><span class="${tagClass}">${tagText}</span></div><div class="item-name">${getMapName(item)}</div><div class="item-desc">${getMapDesc(item)}</div>`;
       btn.addEventListener('click', () => {
         sound.ensureContext();
         state.inspectedMap = id;
@@ -512,10 +1081,10 @@
       ui.mapsGrid.appendChild(btn);
     });
 
-    if (selected) { ui.btnMapAction.textContent = 'ТРАССА ВЫБРАНА'; ui.btnMapAction.disabled = false; }
-    else if (owned) { ui.btnMapAction.textContent = 'ВЫБРАТЬ ТРАССУ'; ui.btnMapAction.disabled = false; }
-    else if (save.totalCoins >= map.price) { ui.btnMapAction.textContent = `КУПИТЬ ЗА ${map.price} 🪙`; ui.btnMapAction.disabled = false; }
-    else { ui.btnMapAction.textContent = `НУЖНО ${map.price} 🪙`; ui.btnMapAction.disabled = true; }
+    if (selected) { ui.btnMapAction.textContent = t('selectedMapBtn'); ui.btnMapAction.disabled = false; }
+    else if (owned) { ui.btnMapAction.textContent = t('selectMapBtn'); ui.btnMapAction.disabled = false; }
+    else if (save.totalCoins >= map.price) { ui.btnMapAction.textContent = `${t('buyForBtn')} ${map.price} 🪙`; ui.btnMapAction.disabled = false; }
+    else { ui.btnMapAction.textContent = `${t('needCoinsBtn')} ${map.price} 🪙`; ui.btnMapAction.disabled = true; }
   }
 
   function onMapActionClick() {
@@ -541,14 +1110,15 @@
     sound.ensureContext();
     const car = getCurrentCar();
     resetPlayerVisuals();
-    state.baseSpeed = 325 + car.speedAdd; state.maxBaseSpeed = 740 + car.speedAdd;
+    const upg = getCarUpgrades(car.id);
+    state.baseSpeed = 325 + car.speedAdd + upg.engine * 22; state.maxBaseSpeed = 740 + car.speedAdd + upg.engine * 34;
     state.speed = state.baseSpeed; state.distance = 0;
     state.shakeTime = 0; state.shakePower = 0; state.flashAlpha = 0;
     state.score = 0; state.runCoins = 0; state.nearMissCount = 0;
     state.combo = 1; state.comboTimer = 0;
     state.turboCharge = 0; state.turboActive = false; state.turboTimer = 0;
-    state.shieldActive = false; state.magnetTimer = 0;
-    state.trafficCooldown = 0.7; state.coinCooldown = 1.6; state.powerupCooldown = 9.5;
+    state.shieldActive = false; state.magnetTimer = 0; state.doubleCoinsTimer = 0;
+    state.trafficCooldown = 2.0; state.coinCooldown = 1.4; state.powerupCooldown = 9.5;
     state.player.lane = 1;
     state.player.x = state.laneCenters[1] ?? state.width * 0.5;
     state.player.tilt = 0; state.player.invulnTimer = 0.6; state.player.nearMissCooldown = 0;
@@ -567,9 +1137,9 @@
     if (state.turboCharge >= 100 && !state.turboActive) {
       state.turboCharge = 0; state.turboActive = true; state.turboTimer = state.turboDuration;
       state.flashAlpha = 0.2; state.shakeTime = 0.12; state.shakePower = 3;
-      spawnPopup(state.player.x, state.player.y - 36, 'ТУРБО ОВЕРДРАЙВ!', '#fde047');
+      spawnPopup(state.player.x, state.player.y - 36, t('turboOverdrive'), '#fde047');
       spawnBurst(state.player.x, state.player.y + state.player.h * 0.4, '#fbbf24', 16);
-      sound.playTurbo(); updateHud(true);
+      sound.playTurbo(); vibrate([35, 20, 45]); if (save.questStats) { save.questStats.totalTurboRuns += 1; saveState(save); } updateQuestsBadge(); updateHud(true);
     }
   }
 
@@ -598,11 +1168,20 @@
   }
 
   function createTrafficCar(lane, yTopOffset = -24) {
-    const proto = TRAFFIC_TYPES[Math.floor(Math.random() * TRAFFIC_TYPES.length)];
+    const weights = { sedan: 0.42, suv: 0.30, taxi: 0.12, police: 0.09, ambulance: 0.07 };
+    const totalW = TRAFFIC_TYPES.reduce((sum, t) => sum + (weights[t.kind] || 0.1), 0);
+    let rPick = Math.random() * totalW;
+    let proto = TRAFFIC_TYPES[TRAFFIC_TYPES.length - 1];
+    for (let i = 0; i < TRAFFIC_TYPES.length; i++) {
+      rPick -= (weights[TRAFFIC_TYPES[i].kind] || 0.1);
+      if (rPick <= 0) { proto = TRAFFIC_TYPES[i]; break; }
+    }
     const pal = proto.palettes[Math.floor(Math.random() * proto.palettes.length)];
     const w = Math.max(36, Math.min(54, state.laneWidth * proto.wRatio * 0.72));
     const h = Math.round(w * (proto.hRatio / proto.wRatio) * 0.62);
-    return { lane, x: state.laneCenters[lane], y: yTopOffset - h * 0.5, w, h, speedMult: proto.speedMult + (Math.random() - 0.5) * 0.08, kind: proto.kind, topColor: pal.top, botColor: pal.bot, glassColor: pal.glass, nearMissed: false, smashed: false };
+    const safeLane = Math.max(0, Math.min(2, lane));
+    const tx = Math.max(state.roadLeft + w * 0.55, Math.min(state.roadRight - w * 0.55, state.laneCenters[safeLane]));
+    return { lane: safeLane, x: tx, y: yTopOffset - h * 0.5, w, h, speedMult: proto.speedMult + (Math.random() - 0.5) * 0.08, kind: proto.kind, topColor: pal.top, botColor: pal.bot, glassColor: pal.glass, nearMissed: false, smashed: false };
   }
 
   function spawnTrafficRow() {
@@ -650,7 +1229,9 @@
     const x = state.laneCenters[lane];
     const y = -36;
     if (!isCoinOverlappingTraffic(x, y, 24)) {
-      state.powerups.push({ type: Math.random() < 0.52 ? 'shield' : 'magnet', lane, x, y, r: 17, bob: Math.random() * Math.PI * 2 });
+      const rPu = Math.random();
+      const puType = rPu < 0.36 ? 'shield' : rPu < 0.7 ? 'magnet' : 'double';
+      state.powerups.push({ type: puType, lane, x, y, r: 17, bob: Math.random() * Math.PI * 2 });
     }
   }
 
@@ -660,14 +1241,20 @@
 
   function finishRun(reasonTitle, reasonSub) {
     if (state.phase === 'gameover') return;
+    state.phase = 'gameover';
+    state.activeSubModal = null;
     state.shakeTime = 0; state.shakePower = 0;
+    state.leftHeld = false; state.rightHeld = false;
+    ui.btnLeft.classList.remove('pressed'); ui.btnRight.classList.remove('pressed');
     const finalScore = Math.floor(state.score);
     if (finalScore > save.bestScore) save.bestScore = finalScore;
+    if (save.questStats) { save.questStats.totalRuns += 1; save.questStats.totalDistanceKm += state.distance / 1000; }
     saveState(save); updateHud(true);
     ui.gameOverTitle.textContent = reasonTitle; ui.gameOverSubtitle.textContent = reasonSub;
     ui.endScore.textContent = String(finalScore); ui.endBest.textContent = String(save.bestScore);
     ui.endCoins.textContent = String(state.runCoins); ui.endNearMiss.textContent = String(state.nearMissCount);
     setPhase('gameover');
+    syncLangButtonVisibility();
   }
 
   function updateGame(dt) {
@@ -690,22 +1277,33 @@
     if (state.combo > 1) { state.comboTimer -= dt; if (state.comboTimer <= 0) { state.combo = 1; state.comboTimer = 0; } }
     const wasMagnetOn = state.magnetTimer > 0;
     if (state.magnetTimer > 0) state.magnetTimer = Math.max(0, state.magnetTimer - dt);
+    if (state.doubleCoinsTimer > 0) state.doubleCoinsTimer = Math.max(0, state.doubleCoinsTimer - dt);
     const magnetActive = state.magnetTimer > 0;
 
     const p = state.player;
     if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
     if (p.nearMissCooldown > 0) p.nearMissCooldown = Math.max(0, p.nearMissCooldown - dt);
 
-    const targetX = state.laneCenters[p.lane] ?? state.width * 0.5;
+    const safeLane = Math.max(0, Math.min(2, p.lane));
+    p.lane = safeLane;
+    const targetX = state.laneCenters[safeLane] ?? (state.roadLeft + state.roadWidth * 0.5);
     const prevX = p.x;
-    p.x += (targetX - p.x) * (1 - Math.exp(-car.laneSpeed * dt));
+    const upgRun = getCarUpgrades(car.id);
+    p.x += (targetX - p.x) * (1 - Math.exp(-(car.laneSpeed + upgRun.handling * 2.1) * dt));
+    const minX = state.roadLeft + p.w * 0.56;
+    const maxX = state.roadRight - p.w * 0.56;
+    if (p.x < minX) p.x = minX;
+    if (p.x > maxX) p.x = maxX;
     const vx = (p.x - prevX) / Math.max(0.001, dt);
     const desiredTilt = Math.max(-car.tiltMax, Math.min(car.tiltMax, (vx / 620) * car.tiltMax));
     p.tilt += (desiredTilt - p.tilt) * Math.min(1, dt * 14);
 
+    if (p.x < state.roadLeft + p.w * 0.35 || p.x > state.roadRight - p.w * 0.35) {
+      p.x = Math.max(state.roadLeft + p.w * 0.56, Math.min(state.roadRight - p.w * 0.56, p.x));
+    }
     const dz = state.speed * dt;
     state.distance += dz;
-    state.score += dz * 0.042 * state.combo * (state.turboActive ? 1.45 : 1.0);
+    state.score += dz * 0.042 * (state.turboActive ? 1.35 : 1.0);
     addTurboCharge(dt * 1.35);
 
     if (Math.abs(p.x - targetX) > 6 && Math.random() < 0.65) state.tireMarks.push({ x: p.x, y: p.y + p.h * 0.36, w: p.w * 0.72, alpha: 0.24 });
@@ -731,26 +1329,26 @@
       if (!tr.smashed && !tr.nearMissed && tr.lane !== p.lane && p.nearMissCooldown <= 0) {
         const horizGap = Math.abs(tr.x - p.x) - (tr.w + p.w) * 0.5;
         if (tr.y > p.y - tr.h * 0.25 && tr.y < p.y + p.h * 0.95 && horizGap >= 2 && horizGap <= state.laneWidth * 0.42) {
-          tr.nearMissed = true; p.nearMissCooldown = 1.15; state.nearMissCount += 1;
-          addCombo(1); addTurboCharge(6.5); state.score += 35 * state.combo;
-          spawnPopup(p.x, p.y - 44, `NEAR MISS +${Math.round(35 * state.combo)}`, '#67e8f9');
+          tr.nearMissed = true; p.nearMissCooldown = 1.15; state.nearMissCount += 1; if (save.questStats) save.questStats.totalNearMiss += 1;
+          addCombo(1); addTurboCharge(6.5); state.score += 35;
+          spawnPopup(p.x, p.y - 44, `${t('nearMissPopup')} +35`, '#67e8f9');
           sound.playNearMiss();
         }
       }
       if (!tr.smashed && rectsOverlap(p.x, p.y, p.w, p.h, tr.x, tr.y, tr.w, tr.h, 0.82)) {
         if (state.turboActive) {
-          tr.smashed = true; addCombo(1); state.score += 60 * state.combo;
+          tr.smashed = true; addCombo(1); state.score += 60;
           state.shakeTime = 0.12; state.shakePower = 3.5;
-          spawnBurst(tr.x, tr.y, '#fbbf24', 16); spawnPopup(tr.x, tr.y - 24, 'ТАРАН!', '#fde047');
-          sound.playShieldBreak(); state.traffic.splice(i, 1); continue;
+          spawnBurst(tr.x, tr.y, '#fbbf24', 16); spawnPopup(tr.x, tr.y - 24, t('ramPopup'), '#fde047');
+          sound.playShieldBreak(); vibrate(55); state.traffic.splice(i, 1); continue;
         } else if (state.shieldActive) {
           state.shieldActive = false; p.invulnTimer = 1.1; tr.smashed = true;
           state.shakeTime = 0.12; state.shakePower = 3.5;
-          spawnBurst(p.x, p.y, '#22d3ee', 16); spawnPopup(p.x, p.y - 34, 'ЩИТ СПАС!', '#67e8f9');
+          spawnBurst(p.x, p.y, '#22d3ee', 16); spawnPopup(p.x, p.y - 34, t('shieldSavedPopup'), '#67e8f9');
           sound.playShieldBreak(); state.traffic.splice(i, 1); continue;
         } else if (p.invulnTimer <= 0) {
-          spawnBurst(p.x, p.y, '#fb7185', 22); sound.playCrash();
-          finishRun('Столкновение!', 'Будь внимательнее на встречных полосах.'); return;
+          spawnBurst(p.x, p.y, '#fb7185', 22); sound.playCrash(); vibrate([70, 30, 110]);
+          finishRun(t('crashTitle'), t('crashSub')); return;
         }
       }
       if (tr.y > state.height + tr.h + 90) state.traffic.splice(i, 1);
@@ -759,26 +1357,25 @@
     for (let i = state.coins.length - 1; i >= 0; i--) {
       const c = state.coins[i]; c.phase += dt * 5.2; c.y += state.speed * dt; c.homeX = state.laneCenters[c.lane] ?? c.homeX;
       const dx = p.x - c.x, dy = p.y - c.y, dist = Math.hypot(dx, dy);
-      if (magnetActive && dist < Math.max(150, state.laneWidth * 1.9)) {
+      const upgMag = getCarUpgrades(car.id);
+      const passiveRadius = upgMag.magnet > 0 ? Math.max(66, state.laneWidth * (0.48 + upgMag.magnet * 0.22)) : 0;
+      const pullRadius = magnetActive ? Math.max(150, state.laneWidth * (1.9 + upgMag.magnet * 0.42)) : passiveRadius;
+      const pullSpeed = magnetActive ? 520 : 280;
+      if (pullRadius > 0 && dist < pullRadius) {
         c.magnetized = true; const inv = 1 / Math.max(1, dist);
-        c.x += dx * inv * 520 * dt; c.y += dy * inv * 520 * 0.45 * dt;
+        c.x += dx * inv * pullSpeed * dt; c.y += dy * inv * pullSpeed * 0.45 * dt;
       } else if (c.magnetized || wasMagnetOn || Math.abs(c.x - c.homeX) > 0.5) {
         c.x += (c.homeX - c.x) * (1 - Math.exp(-9.5 * dt));
         if (Math.abs(c.x - c.homeX) < 1.2) { c.x = c.homeX; c.magnetized = false; }
       } else c.x = c.homeX;
 
-      for (let j = 0; j < state.traffic.length; j++) {
-        const tr = state.traffic[j], halfW = tr.w * 0.5 + c.r + 3, halfH = tr.h * 0.5 + c.r + 4;
-        if (Math.abs(c.x - tr.x) < halfW && Math.abs(c.y - tr.y) < halfH) {
-          c.x = Math.max(state.roadLeft + c.r + 4, Math.min(state.roadRight - c.r - 4, tr.x + (c.x <= tr.x ? -1 : 1) * (halfW + 3)));
-          if (c.y < tr.y) c.y = tr.y - halfH - 2;
-        }
-      }
+
       if (dist < Math.max(p.w, p.h) * 0.54 + c.r) {
-        state.runCoins += 1; save.totalCoins += 1; saveState(save);
-        addCombo(0.5); addTurboCharge(4.5); state.score += 15 * state.combo;
-        spawnBurst(c.x, c.y, '#fbbf24', 8); spawnPopup(c.x, c.y - 16, '+1 🪙', '#fde047');
-        sound.playCoin(Math.round(state.combo)); state.coins.splice(i, 1); continue;
+        const coinGain = state.doubleCoinsTimer > 0 ? 2 : 1;
+        state.runCoins += coinGain; save.totalCoins += coinGain; if (save.questStats) save.questStats.totalCoinsEarned += coinGain; saveState(save);
+        addCombo(0.5); addTurboCharge(4.5); state.score += 15 * coinGain;
+        spawnBurst(c.x, c.y, '#fbbf24', 8); spawnPopup(c.x, c.y - 16, `+${coinGain} 🪙`, '#fde047');
+        sound.playCoin(1); vibrate(10); state.coins.splice(i, 1); continue;
       }
       if (c.y > state.height + 60) state.coins.splice(i, 1);
     }
@@ -786,9 +1383,10 @@
     for (let i = state.powerups.length - 1; i >= 0; i--) {
       const pw = state.powerups[i]; pw.bob += dt * 4.5; pw.y += state.speed * dt; pw.x = state.laneCenters[pw.lane] ?? pw.x;
       if (Math.hypot(p.x - pw.x, p.y - pw.y) < Math.max(p.w, p.h) * 0.58 + pw.r) {
-        if (pw.type === 'shield') { state.shieldActive = true; spawnPopup(pw.x, pw.y - 24, 'ЩИТ АКТИВЕН', '#67e8f9'); spawnBurst(pw.x, pw.y, '#22d3ee', 14); }
-        else { state.magnetTimer = state.magnetDuration; spawnPopup(pw.x, pw.y - 24, 'МАГНИТ!', '#fda4af'); spawnBurst(pw.x, pw.y, '#fb7185', 14); }
-        addTurboCharge(8); sound.playPowerup(); state.powerups.splice(i, 1); continue;
+        if (pw.type === 'shield') { state.shieldActive = true; spawnPopup(pw.x, pw.y - 24, t('shieldActivePopup'), '#67e8f9'); spawnBurst(pw.x, pw.y, '#22d3ee', 14); }
+        else if (pw.type === 'magnet') { state.magnetTimer = state.magnetDuration; spawnPopup(pw.x, pw.y - 24, t('magnetPopup'), '#fda4af'); spawnBurst(pw.x, pw.y, '#fb7185', 14); }
+        else { state.doubleCoinsTimer = state.doubleCoinsDuration; spawnPopup(pw.x, pw.y - 24, t('doubleCoinsPopup'), '#fde047'); spawnBurst(pw.x, pw.y, '#facc15', 14); }
+        addTurboCharge(8); sound.playPowerup(); vibrate(28); state.powerups.splice(i, 1); continue;
       }
       if (pw.y > state.height + 60) state.powerups.splice(i, 1);
     }
@@ -797,22 +1395,30 @@
     for (let i = state.popups.length - 1; i >= 0; i--) { const pop = state.popups[i]; pop.y -= 42 * dt; pop.life -= dt; if (pop.life <= 0) state.popups.splice(i, 1); }
   }
 
+  function getTrackLightPreset(mapCfg, light) {
+    const presets = mapCfg.lighting || {};
+    const mode = light.mode || 'day';
+    if (presets[mode]) return presets[mode];
+    if (light.nightMix > 0.5) return presets.night || { skyTop: '#0c1324', skyBot: '#1c2b4a', tint: 'rgba(7,14,34,0.48)', glow: 'rgba(254,249,195,0.85)', ambient: 0.55 };
+    if (light.sunsetMix > 0.35) return presets.sunset || { skyTop: '#3b3561', skyBot: '#e89068', tint: 'rgba(251,146,60,0.24)', glow: 'rgba(253,186,116,0.85)', ambient: 0.25 };
+    return presets.day || { skyTop: '#5b9bd5', skyBot: '#cfe6f7', tint: 'rgba(255,255,255,0.04)', glow: 'rgba(254,249,195,0.5)', ambient: 0.0 };
+  }
+
   function drawSceneryLayer(targetCtx, w, h, roadLeft, roadRight, mapCfg, light, scrollOffset) {
     const { nightMix, sunsetMix } = light;
-    let skyTop = '#5b9bd5', skyBot = '#cfe6f7';
-    if (mapCfg.scenery === 'winter') { skyTop = '#4b79a1'; skyBot = '#dcebf7'; }
-    else if (mapCfg.scenery === 'canyon') { skyTop = '#6d8fb0'; skyBot = '#f2c69b'; }
-    else if (mapCfg.scenery === 'coast') { skyTop = '#3b82c4'; skyBot = '#d7effa'; }
-    else if (mapCfg.scenery === 'neocity') { skyTop = '#1e293b'; skyBot = '#3b4f73'; }
-    if (sunsetMix > 0.01) { skyTop = '#3b3561'; skyBot = '#e89068'; }
-    if (nightMix > 0.55) { skyTop = '#0c1324'; skyBot = '#1c2b4a'; }
+    const preset = getTrackLightPreset(mapCfg, light);
+    const roadW = roadRight - roadLeft;
 
-    const skyGrad = targetCtx.createLinearGradient(0, 0, 0, h * 0.24);
-    skyGrad.addColorStop(0, skyTop); skyGrad.addColorStop(1, skyBot);
-    targetCtx.fillStyle = skyGrad; targetCtx.fillRect(0, 0, w, h);
+    const skyGrad = targetCtx.createLinearGradient(0, 0, 0, h * 0.28);
+    skyGrad.addColorStop(0, preset.skyTop);
+    skyGrad.addColorStop(1, preset.skyBot);
+    targetCtx.fillStyle = skyGrad;
+    targetCtx.fillRect(0, 0, w, h);
 
+    // Базовые обочины с лёгким тонированием под время суток
     targetCtx.fillStyle = mapCfg.grassA;
-    targetCtx.fillRect(0, 0, roadLeft, h); targetCtx.fillRect(roadRight, 0, w - roadLeft, h);
+    targetCtx.fillRect(0, 0, roadLeft, h);
+    targetCtx.fillRect(roadRight, 0, Math.max(0, w - roadRight), h);
 
     const stripeH = 68;
     const offset = ((scrollOffset % stripeH) + stripeH) % stripeH;
@@ -822,37 +1428,35 @@
       targetCtx.fillRect(roadRight, y, w - roadRight, stripeH * 0.45);
     }
 
+    // Уникальные декорации каждой карты
     if (mapCfg.scenery === 'winter') {
       let treeIdx = 0;
       for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.15) {
         const drawTree = (tx, ty, withLights) => {
           targetCtx.fillStyle = '#5c3a21';
           targetCtx.fillRect(tx - 2, ty + 6, 4, 4);
-          targetCtx.fillStyle = '#1f5c43';
+          targetCtx.fillStyle = nightMix > 0.4 ? '#144433' : '#1f5c43';
           targetCtx.beginPath();
-          targetCtx.moveTo(tx, ty - 15);
-          targetCtx.lineTo(tx - 10, ty + 6);
-          targetCtx.lineTo(tx + 10, ty + 6);
+          targetCtx.moveTo(tx, ty - 16);
+          targetCtx.lineTo(tx - 10.5, ty + 6);
+          targetCtx.lineTo(tx + 10.5, ty + 6);
           targetCtx.closePath();
           targetCtx.fill();
 
-          targetCtx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+          targetCtx.fillStyle = nightMix > 0.5 ? 'rgba(186, 230, 253, 0.55)' : 'rgba(248, 250, 252, 0.78)';
           targetCtx.beginPath();
-          targetCtx.moveTo(tx, ty - 15);
+          targetCtx.moveTo(tx, ty - 16);
           targetCtx.lineTo(tx - 6, ty - 4);
           targetCtx.lineTo(tx + 6, ty - 4);
           targetCtx.closePath();
           targetCtx.fill();
 
           if (withLights) {
-            targetCtx.fillStyle = '#fde047';
-            targetCtx.beginPath();
-            targetCtx.arc(tx - 3, ty - 1, 1.8, 0, Math.PI * 2);
-            targetCtx.fill();
-            targetCtx.fillStyle = '#fda4af';
-            targetCtx.beginPath();
-            targetCtx.arc(tx + 3, ty + 2, 1.8, 0, Math.PI * 2);
-            targetCtx.fill();
+            const pulse = 0.65 + 0.35 * Math.sin(state.worldTime * 4 + ty);
+            targetCtx.fillStyle = `rgba(253, 224, 71, ${pulse})`;
+            targetCtx.beginPath(); targetCtx.arc(tx - 3.5, ty - 1, 2.2, 0, Math.PI * 2); targetCtx.fill();
+            targetCtx.fillStyle = `rgba(251, 113, 133, ${pulse})`;
+            targetCtx.beginPath(); targetCtx.arc(tx + 3.5, ty + 2, 2.2, 0, Math.PI * 2); targetCtx.fill();
           }
         };
         if (roadLeft >= 20) drawTree(roadLeft * 0.45, y + 14, treeIdx % 2 === 0);
@@ -860,53 +1464,77 @@
         treeIdx++;
       }
     } else if (mapCfg.scenery === 'coast') {
-      targetCtx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 0.5) {
-        targetCtx.fillRect(0, y, Math.max(10, roadLeft - 14), 12);
-        targetCtx.fillRect(roadRight + 14, y + 18, Math.max(10, w - roadRight - 14), 12);
+      // Волны прибоя и песочная кромка
+      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 0.52) {
+        const waveShift = Math.sin(state.worldTime * 2.4 + y * 0.04) * 3;
+        targetCtx.fillStyle = nightMix > 0.4 ? 'rgba(56, 189, 248, 0.18)' : 'rgba(125, 211, 252, 0.34)';
+        targetCtx.fillRect(0, y, Math.max(10, roadLeft - 12), 14);
+        targetCtx.fillRect(roadRight + 12, y + 18, Math.max(10, w - roadRight - 12), 14);
+        targetCtx.strokeStyle = nightMix > 0.4 ? 'rgba(165, 243, 252, 0.35)' : 'rgba(255, 255, 255, 0.65)';
+        targetCtx.lineWidth = 2;
+        targetCtx.beginPath();
+        targetCtx.moveTo(Math.max(4, roadLeft - 16), y + 5 + waveShift);
+        targetCtx.lineTo(Math.max(10, roadLeft - 6), y + 9 + waveShift);
+        targetCtx.moveTo(roadRight + 6, y + 23 - waveShift);
+        targetCtx.lineTo(roadRight + 16, y + 27 - waveShift);
+        targetCtx.stroke();
       }
     } else if (mapCfg.scenery === 'canyon') {
-      targetCtx.fillStyle = 'rgba(68, 34, 20, 0.28)';
-      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.4) {
+      // Слоистые скалы и кактусы
+      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.35) {
+        targetCtx.fillStyle = sunsetMix > 0.3 ? 'rgba(124, 45, 18, 0.46)' : 'rgba(68, 34, 20, 0.34)';
         targetCtx.beginPath();
-        targetCtx.roundRect(4, y, Math.max(12, roadLeft - 14), 26, 6);
-        targetCtx.roundRect(roadRight + 10, y + 24, Math.max(12, w - roadRight - 14), 26, 6);
+        targetCtx.roundRect(3, y, Math.max(12, roadLeft - 12), 30, 7);
+        targetCtx.roundRect(roadRight + 9, y + 22, Math.max(12, w - roadRight - 12), 30, 7);
         targetCtx.fill();
+        // Кактус-силуэт на обочине
+        if (roadLeft >= 24) {
+          const cx = roadLeft * 0.48;
+          targetCtx.fillStyle = '#3f6212';
+          targetCtx.fillRect(cx - 2, y + 36, 4, 14);
+          targetCtx.fillRect(cx - 6, y + 40, 4, 3);
+          targetCtx.fillRect(cx + 2, y + 42, 4, 3);
+        }
       }
     } else if (mapCfg.scenery === 'neocity') {
-      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.2) {
-        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.55)';
-        targetCtx.fillRect(4, y, Math.max(10, roadLeft - 13), 42);
-        targetCtx.fillRect(roadRight + 9, y + 16, Math.max(10, w - roadRight - 13), 42);
-        if (nightMix > 0.25) {
-          targetCtx.fillStyle = 'rgba(125, 211, 252, 0.28)';
-          if (roadLeft > 22) { targetCtx.fillRect(9, y + 8, 5, 5); targetCtx.fillRect(9, y + 20, 5, 5); }
-          if (w - roadRight > 22) { targetCtx.fillRect(roadRight + 14, y + 24, 5, 5); targetCtx.fillRect(roadRight + 14, y + 36, 5, 5); }
-        }
+      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.15) {
+        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+        targetCtx.fillRect(3, y, Math.max(10, roadLeft - 11), 46);
+        targetCtx.fillRect(roadRight + 8, y + 18, Math.max(10, w - roadRight - 11), 46);
+        const winAlpha = nightMix > 0.3 ? 0.72 : (sunsetMix > 0.2 ? 0.45 : 0.16);
+        targetCtx.fillStyle = `rgba(125, 211, 252, ${winAlpha})`;
+        if (roadLeft >= 22) { targetCtx.fillRect(8, y + 8, 5, 5); targetCtx.fillRect(8, y + 21, 5, 5); targetCtx.fillRect(8, y + 34, 5, 5); }
+        if (w - roadRight >= 22) { targetCtx.fillRect(roadRight + 13, y + 25, 5, 5); targetCtx.fillRect(roadRight + 13, y + 38, 5, 5); }
       }
     } else {
-      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.35) {
-        if (roadLeft >= 24) {
-          targetCtx.fillStyle = 'rgba(20, 83, 45, 0.42)';
+      // Шоссе: деревья и светоотражающие столбики
+      for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 1.3) {
+        if (roadLeft >= 22) {
+          targetCtx.fillStyle = nightMix > 0.4 ? 'rgba(20, 83, 45, 0.55)' : 'rgba(34, 197, 94, 0.32)';
           targetCtx.beginPath(); targetCtx.arc(roadLeft * 0.45, y + 18, Math.min(14, roadLeft * 0.28), 0, Math.PI * 2); targetCtx.fill();
+          targetCtx.fillStyle = preset.glow;
+          targetCtx.fillRect(roadLeft - 5, y + 6, 3, 7);
         }
-        if (w - roadRight >= 24) {
-          targetCtx.fillStyle = 'rgba(20, 83, 45, 0.42)';
+        if (w - roadRight >= 22) {
+          targetCtx.fillStyle = nightMix > 0.4 ? 'rgba(20, 83, 45, 0.55)' : 'rgba(34, 197, 94, 0.32)';
           targetCtx.beginPath(); targetCtx.arc(roadRight + (w - roadRight) * 0.55, y + 42, Math.min(14, (w - roadRight) * 0.28), 0, Math.PI * 2); targetCtx.fill();
+          targetCtx.fillStyle = preset.glow;
+          targetCtx.fillRect(roadRight + 2, y + 32, 3, 7);
         }
       }
     }
 
-    const roadW = roadRight - roadLeft;
     const roadGrad = targetCtx.createLinearGradient(0, 0, 0, h);
-    roadGrad.addColorStop(0, mapCfg.roadTop); roadGrad.addColorStop(1, mapCfg.roadBot);
-    targetCtx.fillStyle = roadGrad; targetCtx.fillRect(roadLeft, 0, roadW, h);
+    roadGrad.addColorStop(0, mapCfg.roadTop);
+    roadGrad.addColorStop(1, mapCfg.roadBot);
+    targetCtx.fillStyle = roadGrad;
+    targetCtx.fillRect(roadLeft, 0, roadW, h);
 
     const curbW = Math.max(5, Math.min(9, roadW * 0.025));
     for (let y = offset - stripeH; y < h + stripeH; y += stripeH * 0.5) {
       const isA = Math.floor((y + scrollOffset) / (stripeH * 0.5)) % 2 === 0;
       targetCtx.fillStyle = isA ? mapCfg.curbA : mapCfg.curbB;
-      targetCtx.globalAlpha = 0.55;
+      targetCtx.globalAlpha = 0.62;
       targetCtx.fillRect(roadLeft, y, curbW, stripeH * 0.5);
       targetCtx.fillRect(roadRight - curbW, y, curbW, stripeH * 0.5);
     }
@@ -929,7 +1557,7 @@
     }
 
     if (mapCfg.scenery === 'winter') {
-      targetCtx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      targetCtx.fillStyle = nightMix > 0.4 ? 'rgba(224, 242, 254, 0.78)' : 'rgba(255, 255, 255, 0.72)';
       for (let i = 0; i < 24; i++) {
         const sx = (((i * 97 + Math.sin(state.worldTime * 1.2 + i) * 16) % w) + w) % w;
         const sy = (((i * 61 + state.worldTime * 78 + scrollOffset * 0.22) % h) + h) % h;
@@ -1038,6 +1666,9 @@
       targetCtx.lineTo(-w * 0.5, h * 0.22);
       targetCtx.lineTo(-w * 0.47, -h * 0.08);
       targetCtx.closePath();
+    } else if (shape === 'traffic') {
+      // Нейтральный городской трафик (не повторяет машины из гаража)
+      targetCtx.roundRect(-w * 0.46, -h * 0.47, w * 0.92, h * 0.94, w * 0.16);
     } else {
       // Плавный фастбэк / купе
       targetCtx.roundRect(-w * 0.46, -h * 0.48, w * 0.92, h * 0.96, [w * 0.34, w * 0.34, w * 0.18, w * 0.18]);
@@ -1157,15 +1788,45 @@
       targetCtx.fill();
     }
 
-    // Антикрыло / спойлер у игрока
+    // Тюнинг-обвес по цене/уровню авто (сплиттер, канарды, спойлер, диффузор)
+    const tuningTier = opts.tuningTier || (shape === 'hypercar' ? 4 : shape === 'muscle' ? 3 : shape === 'tuner' ? 2 : 1);
     if (isPlayer) {
-      const wingW = shape === 'hypercar' ? w * 0.94 : w * 0.84;
-      const wingH = shape === 'hypercar' ? h * 0.08 : h * 0.065;
-      targetCtx.fillStyle = bodyDark;
-      targetCtx.fillRect(-wingW * 0.5, h * 0.37, wingW, wingH);
+      if (tuningTier >= 2) {
+        // Передний сплиттер
+        targetCtx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        targetCtx.fillRect(-w * 0.44, -h * 0.5, w * 0.88, h * 0.045);
+      }
+      if (tuningTier >= 3) {
+        // Канарды на бампере
+        targetCtx.fillStyle = accent;
+        targetCtx.fillRect(-w * 0.54, -h * 0.36, w * 0.1, h * 0.035);
+        targetCtx.fillRect(w * 0.44, -h * 0.36, w * 0.1, h * 0.035);
+      }
+      if (tuningTier >= 4) {
+        // Задний диффузор и двойной выхлоп
+        targetCtx.fillStyle = '#090d1a';
+        targetCtx.fillRect(-w * 0.36, h * 0.46, w * 0.72, h * 0.045);
+        targetCtx.fillStyle = accent;
+        targetCtx.fillRect(-w * 0.24, h * 0.475, w * 0.12, h * 0.025);
+        targetCtx.fillRect(w * 0.12, h * 0.475, w * 0.12, h * 0.025);
+      }
+      // Антикрыло / GT-спойлер
+      const wingW = tuningTier >= 4 ? w * 1.06 : tuningTier >= 2 ? w * 0.98 : w * 0.84;
+      const wingH = tuningTier >= 4 ? h * 0.1 : tuningTier >= 2 ? h * 0.085 : h * 0.065;
+      targetCtx.fillStyle = 'rgba(9, 13, 26, 0.72)';
+      targetCtx.fillRect(-w * 0.28, h * 0.34, w * 0.06, h * 0.08);
+      targetCtx.fillRect(w * 0.22, h * 0.34, w * 0.06, h * 0.08);
+      targetCtx.fillStyle = tuningTier >= 3 ? bodyDark : '#1e293b';
+      targetCtx.fillRect(-wingW * 0.5, h * 0.38, wingW, wingH);
       targetCtx.strokeStyle = accent;
-      targetCtx.lineWidth = 1.1;
-      targetCtx.strokeRect(-wingW * 0.5, h * 0.37, wingW, wingH);
+      targetCtx.lineWidth = tuningTier >= 4 ? 1.8 : 1.2;
+      targetCtx.strokeRect(-wingW * 0.5, h * 0.38, wingW, wingH);
+      if (tuningTier >= 2) {
+        // Стойки крыла по краям
+        targetCtx.fillStyle = accent;
+        targetCtx.fillRect(-wingW * 0.5, h * 0.36, w * 0.05, wingH + h * 0.03);
+        targetCtx.fillRect(wingW * 0.5 - w * 0.05, h * 0.36, w * 0.05, wingH + h * 0.03);
+      }
     }
 
     // Фары и задние фонари
@@ -1198,31 +1859,123 @@
   }
 
   function drawCoin(targetCtx, c) {
-    const scaleX = Math.max(0.28, Math.abs(Math.cos(c.phase)));
-    targetCtx.save(); targetCtx.translate(c.x, c.y);
+    const pulse = 1 + Math.sin(c.phase) * 0.08;
+    targetCtx.save();
+    targetCtx.translate(c.x, c.y);
     if (c.magnetized) {
-      targetCtx.strokeStyle = 'rgba(251, 113, 133, 0.55)'; targetCtx.lineWidth = 1.6;
-      targetCtx.beginPath(); targetCtx.arc(0, 0, c.r + 5, 0, Math.PI * 2); targetCtx.stroke();
+      targetCtx.strokeStyle = 'rgba(251, 113, 133, 0.65)';
+      targetCtx.lineWidth = 1.8;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, c.r + 5, 0, Math.PI * 2);
+      targetCtx.stroke();
     }
-    targetCtx.scale(scaleX, 1);
-    targetCtx.fillStyle = '#fbbf24'; targetCtx.beginPath(); targetCtx.arc(0, 0, c.r, 0, Math.PI * 2); targetCtx.fill();
-    targetCtx.strokeStyle = '#fef08a'; targetCtx.lineWidth = 2; targetCtx.stroke();
-    targetCtx.fillStyle = '#92400e'; targetCtx.font = '900 12px sans-serif';
-    targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle'; targetCtx.fillText('¢', 0, 1);
+    targetCtx.scale(pulse, pulse);
+    targetCtx.fillStyle = '#facc15';
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, c.r, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.lineWidth = 2.4;
+    targetCtx.strokeStyle = '#fef08a';
+    targetCtx.stroke();
+    targetCtx.fillStyle = '#854d0e';
+    targetCtx.font = '900 12px sans-serif';
+    targetCtx.textAlign = 'center';
+    targetCtx.textBaseline = 'middle';
+    targetCtx.fillText('★', 0, 0.5);
     targetCtx.restore();
   }
 
   function drawPowerup(targetCtx, pw) {
     const yOff = Math.sin(pw.bob) * 4;
     const isShield = pw.type === 'shield';
+    const isDouble = pw.type === 'double';
+    const glowColor = isShield ? 'rgba(34, 211, 238, 0.24)' : isDouble ? 'rgba(250, 204, 21, 0.28)' : 'rgba(251, 113, 133, 0.24)';
+    const strokeColor = isShield ? '#22d3ee' : isDouble ? '#facc15' : '#fb7185';
+    const label = isShield ? '🛡' : isDouble ? '2×' : '🧲';
     targetCtx.save(); targetCtx.translate(pw.x, pw.y + yOff);
-    targetCtx.fillStyle = isShield ? 'rgba(34, 211, 238, 0.24)' : 'rgba(251, 113, 133, 0.24)';
+    targetCtx.fillStyle = glowColor;
     targetCtx.beginPath(); targetCtx.arc(0, 0, pw.r + 6, 0, Math.PI * 2); targetCtx.fill();
-    targetCtx.fillStyle = '#0f172a'; targetCtx.strokeStyle = isShield ? '#22d3ee' : '#fb7185'; targetCtx.lineWidth = 2.5;
+    targetCtx.fillStyle = '#0f172a'; targetCtx.strokeStyle = strokeColor; targetCtx.lineWidth = 2.5;
     targetCtx.beginPath(); targetCtx.arc(0, 0, pw.r, 0, Math.PI * 2); targetCtx.fill(); targetCtx.stroke();
-    targetCtx.fillStyle = '#ffffff'; targetCtx.font = '800 13px sans-serif';
-    targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle'; targetCtx.fillText(isShield ? '🛡' : '🧲', 0, 1);
+    targetCtx.fillStyle = '#ffffff'; targetCtx.font = '900 12px sans-serif';
+    targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle'; targetCtx.fillText(label, 0, 1);
     targetCtx.restore();
+  }
+
+  function drawLightingOverlay(targetCtx, w, h, roadLeft, roadRight, mapCfg, light) {
+    const preset = getTrackLightPreset(mapCfg, light);
+    if (preset.tint) {
+      targetCtx.fillStyle = preset.tint;
+      targetCtx.fillRect(0, 0, w, h);
+    }
+    if (light.sunsetMix > 0.02) {
+      const sunGrad = targetCtx.createLinearGradient(0, 0, 0, h);
+      sunGrad.addColorStop(0, `rgba(251, 146, 60, ${0.24 * light.sunsetMix})`);
+      sunGrad.addColorStop(0.55, `rgba(244, 63, 94, ${0.14 * light.sunsetMix})`);
+      sunGrad.addColorStop(1, `rgba(30, 27, 75, ${0.22 * light.sunsetMix})`);
+      targetCtx.fillStyle = sunGrad;
+      targetCtx.fillRect(0, 0, w, h);
+    }
+    if (preset.ambient > 0.02) {
+      targetCtx.fillStyle = `rgba(7, 14, 34, ${preset.ambient * 0.78})`;
+      targetCtx.fillRect(0, 0, w, h);
+      if (mapCfg.scenery === 'neocity') {
+        const laneW = (roadRight - roadLeft) / 3;
+        targetCtx.save();
+        targetCtx.strokeStyle = `rgba(34, 211, 238, ${Math.min(0.85, 0.35 + preset.ambient)})`;
+        targetCtx.lineWidth = 2.5;
+        targetCtx.beginPath();
+        targetCtx.moveTo(roadLeft + 2, 0); targetCtx.lineTo(roadLeft + 2, h);
+        targetCtx.moveTo(roadRight - 2, 0); targetCtx.lineTo(roadRight - 2, h);
+        targetCtx.stroke();
+        targetCtx.strokeStyle = `rgba(232, 121, 249, ${Math.min(0.75, 0.25 + preset.ambient * 0.8)})`;
+        targetCtx.lineWidth = 2;
+        for (let laneDiv = 1; laneDiv <= 2; laneDiv++) {
+          const lx = roadLeft + laneW * laneDiv;
+          targetCtx.beginPath(); targetCtx.moveTo(lx, 0); targetCtx.lineTo(lx, h); targetCtx.stroke();
+        }
+        targetCtx.restore();
+      }
+    }
+
+    // Мягкие конусы фар игрока в сумерках и ночью
+    const glowAlpha = Math.max(0, light.nightMix * 0.24 + light.sunsetMix * 0.08);
+    if (glowAlpha > 0.01 && state.player) {
+      const p = state.player;
+      targetCtx.save();
+      const beamLen = Math.min(210, h * 0.26);
+      const beamGrad = targetCtx.createLinearGradient(p.x, p.y - p.h * 0.42, p.x, p.y - p.h * 0.42 - beamLen);
+      beamGrad.addColorStop(0, `rgba(254, 249, 195, ${glowAlpha})`);
+      beamGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+      targetCtx.fillStyle = beamGrad;
+      targetCtx.beginPath();
+      targetCtx.moveTo(p.x - p.w * 0.34, p.y - p.h * 0.42);
+      targetCtx.lineTo(p.x - p.w * 1.15, p.y - p.h * 0.42 - beamLen);
+      targetCtx.lineTo(p.x + p.w * 1.15, p.y - p.h * 0.42 - beamLen);
+      targetCtx.lineTo(p.x + p.w * 0.34, p.y - p.h * 0.42);
+      targetCtx.closePath();
+      targetCtx.fill();
+      targetCtx.restore();
+    }
+
+    // Лёгкие погодные слои под характер карты (без дымки/дождя в неоновом городе)
+    if (mapCfg.scenery === 'canyon') {
+      targetCtx.save();
+      const dustGrad = targetCtx.createLinearGradient(0, h * 0.55, 0, h);
+      dustGrad.addColorStop(0, 'rgba(251, 146, 60, 0)');
+      dustGrad.addColorStop(1, `rgba(253, 186, 116, ${0.08 + light.sunsetMix * 0.1})`);
+      targetCtx.fillStyle = dustGrad;
+      targetCtx.fillRect(0, h * 0.55, w, h * 0.45);
+      targetCtx.restore();
+    } else if (mapCfg.scenery === 'coast') {
+      targetCtx.save();
+      const mistGrad = targetCtx.createLinearGradient(0, 0, 0, h * 0.25);
+      mistGrad.addColorStop(0, `rgba(224, 242, 254, ${0.12 + (1 - light.nightMix) * 0.06})`);
+      mistGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+      targetCtx.fillStyle = mistGrad;
+      targetCtx.fillRect(0, 0, w, h * 0.25);
+      targetCtx.restore();
+    }
   }
 
   function renderGameCanvas() {
@@ -1251,12 +2004,43 @@
 
     for (let i = 0; i < state.traffic.length; i++) {
       const tr = state.traffic[i];
-      drawDetailedCar(ctx, { x: tr.x, y: tr.y, w: tr.w, h: tr.h, tilt: 0, shape: 'fastback', bodyLight: tr.topColor, bodyDark: tr.botColor, accent: '#e2e8f0', glassTop: '#cbd5e1', glassBot: tr.glassColor, caliper: '#64748b', isPlayer: false, wheelSpin: state.distance * 0.04, nightMix: light.nightMix });
+      drawDetailedCar(ctx, { x: tr.x, y: tr.y, w: tr.w, h: tr.h, tilt: 0, shape: 'traffic', bodyLight: tr.topColor, bodyDark: tr.botColor, accent: '#e2e8f0', glassTop: '#cbd5e1', glassBot: tr.glassColor, caliper: '#64748b', isPlayer: false, wheelSpin: state.distance * 0.04, nightMix: light.nightMix });
+      if (tr.kind === 'police' || tr.kind === 'ambulance') {
+        const blink = Math.sin(state.worldTime * 16) > 0;
+        ctx.save();
+        ctx.translate(tr.x, tr.y);
+        if (tr.kind === 'ambulance') {
+          ctx.fillStyle = '#dc2626';
+          ctx.fillRect(-tr.w * 0.14, -tr.h * 0.06, tr.w * 0.28, tr.h * 0.06);
+          ctx.fillRect(-tr.w * 0.05, -tr.h * 0.15, tr.w * 0.1, tr.h * 0.24);
+        }
+        ctx.fillStyle = blink ? '#38bdf8' : '#ef4444';
+        ctx.fillRect(-tr.w * 0.26, -tr.h * 0.03, tr.w * 0.24, tr.h * 0.07);
+        ctx.fillStyle = blink ? '#ef4444' : '#38bdf8';
+        ctx.fillRect(tr.w * 0.02, -tr.h * 0.03, tr.w * 0.24, tr.h * 0.07);
+        ctx.restore();
+      }
     }
 
     const p = state.player;
     if (!(p.invulnTimer > 0 && Math.floor(p.invulnTimer * 18) % 2 === 0)) {
-      drawDetailedCar(ctx, { x: p.x, y: p.y, w: p.w, h: p.h, tilt: p.tilt, shape: car.shape || 'fastback', bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: state.distance * 0.06, turboOn: state.turboActive, shieldOn: state.shieldActive, nightMix: light.nightMix });
+      const pUpg = getCarUpgrades(car.id);
+      const pUpgTotal = pUpg.engine + pUpg.handling + pUpg.magnet;
+      if (pUpgTotal > 0) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.tilt);
+        const glowAlpha = Math.min(0.45, 0.14 + pUpgTotal * 0.035);
+        ctx.shadowColor = pUpg.engine >= 2 ? '#38bdf8' : car.accent;
+        ctx.shadowBlur = 10 + pUpgTotal * 2;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${glowAlpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, p.w * 0.56, p.h * 0.48, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawDetailedCar(ctx, { x: p.x, y: p.y, w: p.w, h: p.h, tilt: p.tilt, shape: car.shape || 'fastback', tuningTier: car.tuningTier || 1, bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: state.distance * 0.06, turboOn: state.turboActive, shieldOn: state.shieldActive, nightMix: light.nightMix });
     }
 
     for (let i = 0; i < state.particles.length; i++) {
@@ -1273,6 +2057,7 @@
       ctx.fillStyle = pop.color; ctx.fillText(pop.text, pop.x, pop.y); ctx.restore();
     }
 
+    drawLightingOverlay(ctx, w, h, state.roadLeft, state.roadRight, mapCfg, light);
     if (state.flashAlpha > 0) { ctx.fillStyle = `rgba(254, 240, 138, ${state.flashAlpha})`; ctx.fillRect(0, 0, w, h); }
     ctx.restore();
   }
@@ -1299,7 +2084,8 @@
       const cw = 44 * (car.widthScale || 1);
       const ch = 78 * (car.lengthScale || 1);
       drawSceneryLayer(menuPreviewCtx, pw, ph, pw * 0.2, pw * 0.8, map, light, animDist);
-      drawDetailedCar(menuPreviewCtx, { x: pw * 0.5 + Math.sin(state.worldTime * 2.2) * (pw * 0.14), y: ph * 0.56, w: cw, h: ch, tilt: Math.cos(state.worldTime * 2.2) * 0.1, shape: car.shape || 'fastback', bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.05, nightMix: light.nightMix });
+      drawLightingOverlay(menuPreviewCtx, pw, ph, pw * 0.2, pw * 0.8, map, light);
+      drawDetailedCar(menuPreviewCtx, { x: pw * 0.5 + Math.sin(state.worldTime * 2.2) * (pw * 0.14), y: ph * 0.56, w: cw, h: ch, tilt: Math.cos(state.worldTime * 2.2) * 0.1, shape: car.shape || 'fastback', tuningTier: car.tuningTier || 1, bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.05, nightMix: light.nightMix });
     }
 
     if (state.activeSubModal === 'garage') {
@@ -1308,7 +2094,8 @@
       const cw = 50 * (car.widthScale || 1);
       const ch = 88 * (car.lengthScale || 1);
       drawSceneryLayer(garagePreviewCtx, pw, ph, pw * 0.24, pw * 0.76, map, light, animDist);
-      drawDetailedCar(garagePreviewCtx, { x: pw * 0.5, y: ph * 0.5, w: cw, h: ch, tilt: Math.sin(state.worldTime * 2.5) * 0.08, shape: car.shape || 'fastback', bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.06, nightMix: light.nightMix });
+      drawLightingOverlay(garagePreviewCtx, pw, ph, pw * 0.24, pw * 0.76, map, light);
+      drawDetailedCar(garagePreviewCtx, { x: pw * 0.5, y: ph * 0.5, w: cw, h: ch, tilt: Math.sin(state.worldTime * 2.5) * 0.08, shape: car.shape || 'fastback', tuningTier: car.tuningTier || 1, bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.06, nightMix: light.nightMix });
     }
 
     if (state.activeSubModal === 'maps') {
@@ -1317,7 +2104,8 @@
       const cw = 42 * (car.widthScale || 1);
       const ch = 74 * (car.lengthScale || 1);
       drawSceneryLayer(mapPreviewCtx, pw, ph, pw * 0.18, pw * 0.82, map, light, animDist);
-      drawDetailedCar(mapPreviewCtx, { x: pw * 0.5, y: ph * 0.54, w: cw, h: ch, tilt: 0, shape: car.shape || 'fastback', bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.05, nightMix: light.nightMix });
+      drawLightingOverlay(mapPreviewCtx, pw, ph, pw * 0.18, pw * 0.82, map, light);
+      drawDetailedCar(mapPreviewCtx, { x: pw * 0.5, y: ph * 0.54, w: cw, h: ch, tilt: 0, shape: car.shape || 'fastback', tuningTier: car.tuningTier || 1, bodyLight: car.bodyLight, bodyDark: car.bodyDark, accent: car.accent, glassTop: car.glassTop, glassBot: car.glassBot, caliper: car.caliper, isPlayer: true, wheelSpin: animDist * 0.05, nightMix: light.nightMix });
     }
   }
 
@@ -1326,24 +2114,35 @@
     if (!force && now - state.lastHudSync < 65) return;
     state.lastHudSync = now;
     ui.hudScore.textContent = String(Math.floor(state.score));
-    ui.hudCoins.textContent = String(save.totalCoins);
+    if (ui.hudRunCoins) ui.hudRunCoins.textContent = String(state.runCoins);
+    if (ui.hudCoins) ui.hudCoins.textContent = String(save.totalCoins);
 
-    const comboRounded = Math.floor(state.combo * 10) / 10;
-    if (state.combo > 1.05) { ui.hudCombo.textContent = `x${comboRounded}`; ui.hudCombo.classList.add('active'); }
-    else ui.hudCombo.classList.remove('active');
+    
 
     const pct = state.turboActive ? Math.max(0, Math.round((state.turboTimer / state.turboDuration) * 100)) : Math.min(100, Math.round(state.turboCharge));
     ui.turboFill.style.width = `${pct}%`;
     ui.turboFill.classList.toggle('ready', pct >= 100 || state.turboActive);
 
-    if (state.turboActive) { ui.btnTurbo.textContent = `ТУРБО ${state.turboTimer.toFixed(1)}с`; ui.btnTurbo.classList.add('ready'); }
-    else if (state.turboCharge >= 100) { ui.btnTurbo.textContent = 'ТУРБО ГОТОВО!'; ui.btnTurbo.classList.add('ready'); }
-    else { ui.btnTurbo.textContent = `ТУРБО ${pct}%`; ui.btnTurbo.classList.remove('ready'); }
+    const sfx = t('turboTimeSuffix');
+    if (state.turboActive) {
+      if (ui.btnTurbo) { ui.btnTurbo.textContent = `${t('turboPrefix')} ${state.turboTimer.toFixed(1)}${sfx}`; ui.btnTurbo.classList.add('ready'); }
+      if (ui.btnTurboSide) { ui.btnTurboSide.classList.add('ready'); }
+      if (ui.turboSideLabel) { ui.turboSideLabel.textContent = `${state.turboTimer.toFixed(1)}${sfx}`; }
+    } else if (state.turboCharge >= 100) {
+      if (ui.btnTurbo) { ui.btnTurbo.textContent = t('turboReadyBtn'); ui.btnTurbo.classList.add('ready'); }
+      if (ui.btnTurboSide) { ui.btnTurboSide.classList.add('ready'); }
+      if (ui.turboSideLabel) { ui.turboSideLabel.textContent = t('turboReadyShort'); }
+    } else {
+      if (ui.btnTurbo) { ui.btnTurbo.textContent = `${t('turboPrefix')} ${pct}%`; ui.btnTurbo.classList.remove('ready'); }
+      if (ui.btnTurboSide) { ui.btnTurboSide.classList.remove('ready'); }
+      if (ui.turboSideLabel) { ui.turboSideLabel.textContent = `${pct}%`; }
+    }
 
     const chips = [];
-    if (state.shieldActive) chips.push('<span class="buff-chip shield">🛡 Щит</span>');
-    if (state.magnetTimer > 0) chips.push(`<span class="buff-chip magnet">🧲 Магнит ${state.magnetTimer.toFixed(1)}с</span>`);
-    if (state.turboActive) chips.push(`<span class="buff-chip overdrive">⚡ Овердрайв ${state.turboTimer.toFixed(1)}с</span>`);
+    if (state.shieldActive) chips.push(`<span class="buff-chip shield">${t('buffShield')}</span>`);
+    if (state.magnetTimer > 0) chips.push(`<span class="buff-chip magnet">${t('buffMagnet')} ${state.magnetTimer.toFixed(1)}${sfx}</span>`);
+    if (state.doubleCoinsTimer > 0) chips.push(`<span class="buff-chip double">${t('buffDouble')} ${state.doubleCoinsTimer.toFixed(1)}${sfx}</span>`);
+    if (state.turboActive) chips.push(`<span class="buff-chip overdrive">${t('buffOverdrive')} ${state.turboTimer.toFixed(1)}${sfx}</span>`);
     ui.buffsRow.innerHTML = chips.join('');
   }
 
@@ -1400,10 +2199,15 @@
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') { state.rightHeld = false; ui.btnRight.classList.remove('pressed'); }
     });
 
-    ui.btnStart.addEventListener('click', startNewRun); ui.btnRestart.addEventListener('click', startNewRun); ui.btnTurbo.addEventListener('click', activateTurbo);
+    ui.btnStart.addEventListener('click', startNewRun); ui.btnRestart.addEventListener('click', startNewRun); if (ui.btnTurbo) ui.btnTurbo.addEventListener('click', activateTurbo); if (ui.btnTurboSide) ui.btnTurboSide.addEventListener('click', activateTurbo);
     ui.btnOpenGarage.addEventListener('click', () => { sound.ensureContext(); setSubModal('garage'); });
     ui.btnCloseGarage.addEventListener('click', () => setSubModal(null)); ui.btnGarageAction.addEventListener('click', onGarageActionClick);
+    if (ui.btnUpgradeEngine) ui.btnUpgradeEngine.addEventListener('click', () => buyCarUpgrade('engine'));
+    if (ui.btnUpgradeHandling) ui.btnUpgradeHandling.addEventListener('click', () => buyCarUpgrade('handling'));
+    if (ui.btnUpgradeMagnet) ui.btnUpgradeMagnet.addEventListener('click', () => buyCarUpgrade('magnet'));
     ui.btnOpenMaps.addEventListener('click', () => { sound.ensureContext(); setSubModal('maps'); });
+    if (ui.btnOpenQuests) ui.btnOpenQuests.addEventListener('click', () => { sound.ensureContext(); setSubModal('quests'); });
+    if (ui.btnCloseQuests) ui.btnCloseQuests.addEventListener('click', () => setSubModal(null));
     ui.btnCloseMaps.addEventListener('click', () => setSubModal(null)); ui.btnMapAction.addEventListener('click', onMapActionClick);
 
     ui.btnHudPause.addEventListener('click', () => { sound.ensureContext(); if (state.phase === 'playing') setPhase('paused'); else if (state.phase === 'paused') setPhase('playing'); });
@@ -1412,7 +2216,7 @@
     ui.btnEndMenu.addEventListener('click', () => { sound.ensureContext(); setPhase('menu'); });
     ui.btnHudSound.addEventListener('click', () => sound.toggleMute());
 
-    [ui.mapsThemeSelector, ui.pauseThemeSelector].forEach((group) => {
+    [ui.menuThemeSelector, ui.mapsThemeSelector, ui.pauseThemeSelector].forEach((group) => {
       if (!group) return;
       group.addEventListener('click', (e) => {
         const chip = e.target.closest('.theme-chip'); if (!chip) return;
@@ -1434,7 +2238,37 @@
   }
 
   function init() {
-    resizeCanvas(); updateSoundButton(); syncThemeChips(); renderMenuSummary(); updateHud(true); bindEvents();
+    if (!MAPS[save.selectedMap]) {
+      save.selectedMap = FIRST_MAP_ID;
+      save.ownedMaps = Array.from(new Set([FIRST_MAP_ID, ...(save.ownedMaps || [])]));
+      saveState(save);
+    }
+    resizeCanvas(); updateSoundButton(); syncThemeChips(); applyLanguage(); renderMenuSummary(); syncLangButtonVisibility(); updateHud(true); bindEvents();
+    const topLangBtn = document.getElementById('topLangBtn');
+    const topLangMenu = document.getElementById('topLangMenu');
+    if (topLangBtn && topLangMenu) {
+      topLangBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = topLangMenu.classList.toggle('open');
+        topLangBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      });
+      topLangMenu.addEventListener('click', (e) => {
+        const opt = e.target.closest('.top-lang-option');
+        if (!opt) return;
+        const nextLang = opt.dataset.lang === 'en' ? 'en' : 'ru';
+        save.lang = nextLang;
+        saveState(save);
+        applyLanguage();
+        topLangMenu.classList.remove('open');
+        topLangBtn.setAttribute('aria-expanded', 'false');
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!topLangMenu.contains(e.target) && e.target !== topLangBtn) {
+          topLangMenu.classList.remove('open');
+          topLangBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    }
     requestAnimationFrame(frameLoop);
   }
 
