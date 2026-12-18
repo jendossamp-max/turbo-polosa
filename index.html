@@ -68,7 +68,7 @@
           </p>
 
           <div class="bank-bar">
-            <span>Банк монет: <strong id="menuCoins">0 🪙</strong></span>
+            <span id="menuBankLabel" data-i18n="bankPrefix">Банк монет:</span> <strong id="menuCoins">0 🪙</strong>
             <span id="menuBest">Рекорд: 0</span>
           </div>
 
@@ -144,7 +144,7 @@
           <p class="modal-subtitle" data-i18n="garageSub">У каждой модели свой силуэт кузова, детали и характер управления.</p>
 
           <div class="bank-bar">
-            <span>Баланс: <strong id="garageCoins">0 🪙</strong></span>
+            <span id="garageBankLabel" data-i18n="bankPrefix">Баланс:</span> <strong id="garageCoins">0 🪙</strong>
             <span id="garageSelectedName">В заезде: APEX GT</span>
           </div>
 
@@ -196,7 +196,7 @@
           <p class="modal-subtitle" data-i18n="mapsSub">Каждая трасса меняет окружение и звучание спокойной музыки.</p>
 
           <div class="bank-bar">
-            <span>Баланс: <strong id="mapsCoins">0 🪙</strong></span>
+            <span id="mapsBankLabel" data-i18n="bankPrefix">Баланс:</span> <strong id="mapsCoins">0 🪙</strong>
             <span id="mapsSelectedName">В заезде: Зимний экспресс</span>
           </div>
 
@@ -232,7 +232,7 @@
           <p class="modal-subtitle" data-i18n="questsSub">Выполняй контракты, чтобы получать монеты. Награды сбалансированы так, чтобы прокачка всех машин и трасс занимала время.</p>
 
           <div class="bank-bar">
-            <span>Банк: <strong id="questsCoins">0 🪙</strong></span>
+            <span id="questsBankLabel" data-i18n="bankPrefix">Банк:</span> <strong id="questsCoins">0 🪙</strong>
             <span id="questsProgressSummary">Выполнено: 0</span>
           </div>
 
@@ -291,6 +291,7 @@
           </div>
 
           <div class="action-row">
+            <button type="button" class="btn-secondary" id="btnRewardAd" data-i18n="rewardAd">+150 🪙 Реклама</button>
             <button type="button" class="btn-primary" id="btnRestart">ЕЩЁ ЗАЕЗД</button>
             
             <button type="button" class="btn-secondary" id="btnEndMenu">В МЕНЮ</button>
@@ -302,6 +303,7 @@
 
   <script src="./maps-tracks/tracks-data.js"></script>
   <script src="./audio-engine.js"></script>
+  <script src="./ads-adapter.js"></script>
   <script src="./game.js"></script>
 </body>
 </html>

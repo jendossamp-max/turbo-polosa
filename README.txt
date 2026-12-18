@@ -10,3 +10,7 @@
 1. Увеличьте вес/шанс появления канистры ('fuel') примерно на 35–40% в функции выбора бонуса/спавна.
 2. Если в коде есть кулдаун/дистанция между канистрами — уменьшите её на ~12%.
 3. При низком топливе (< 28%) разрешите экстренный спавн канистры на свободной полосе.
+
+
+Ads Adapter (ads-adapter.js):
+Configure window.TURBO_ADS_CONFIG before loading ads-adapter.js to plug in custom/SDK interstitial & rewarded callbacks.

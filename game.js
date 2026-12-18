@@ -395,7 +395,7 @@
       badge: '⚡ 2D Аркадный Раннер',
       title: 'Турбо Полоса',
       subtitle: 'Лавируй между встречными машинами, лови монеты, обгоняй вплотную и запускай турбо-овердрайв.',
-      bankPrefix: 'Банк монет: ',
+      bankPrefix: 'Банк монет:',
       recordPrefix: 'Рекорд: ',
       totalBank: 'Общий банк',
       bestScore: 'Рекорд очков',
@@ -451,6 +451,7 @@
       toastQuestClaimed: (reward, title) => `+${reward} 🪙 за «${title}»`,
       toastCopied: 'Результат скопирован',
       share: 'ПОДЕЛИТЬСЯ',
+      rewardAd: '+150 🪙 Реклама',
       controlsHint: 'Управление: свайп влево/вправо, тап по краям экрана или кнопки внизу; на ПК — ← / → или A / D, Пробел — турбо, P — пауза.',
       levelPrefix: 'Ур.',
       shieldPopShort: '🛡️ ЩИТ',
@@ -590,6 +591,7 @@
       toastQuestClaimed: (reward, title) => `+${reward} 🪙 for “${title}”`,
       toastCopied: 'Result copied',
       share: 'SHARE',
+      rewardAd: '+150 🪙 Ad',
       controlsHint: 'Controls: swipe left/right, tap screen edges or bottom buttons; PC — ← / → or A / D, Space — turbo, P — pause.',
       levelPrefix: 'Lv.',
       shieldPopShort: '🛡️ SHIELD',
@@ -780,10 +782,19 @@
     if (upgLabels[2]) upgLabels[2].textContent = t('magnet');
 
     document.title = save.lang === 'en' ? 'Turbo Lane — 2D Arcade Racer' : 'Турбо Полоса — Мобильная 2D Гонка';
+    const menuBankEl = document.getElementById('menuBankLabel');
+    if (menuBankEl) menuBankEl.textContent = t('bankPrefix');
+    const garageBankEl = document.getElementById('garageBankLabel');
+    if (garageBankEl) garageBankEl.textContent = save.lang === 'en' ? 'Balance:' : 'Баланс:';
+    const mapsBankEl = document.getElementById('mapsBankLabel');
+    if (mapsBankEl) mapsBankEl.textContent = save.lang === 'en' ? 'Balance:' : 'Баланс:';
+    const questsBankEl = document.getElementById('questsBankLabel');
+    if (questsBankEl) questsBankEl.textContent = save.lang === 'en' ? 'Bank:' : 'Банк:';
     if (dom.btnCloseGarage) dom.btnCloseGarage.textContent = t('back');
     if (dom.btnCloseMaps) dom.btnCloseMaps.textContent = t('back');
     if (dom.btnCloseQuests) dom.btnCloseQuests.textContent = t('back');
     if (dom.btnShareResult) dom.btnShareResult.textContent = t('share');
+    if (typeof window.__turboSyncAdLang === 'function') window.__turboSyncAdLang();
     if (dom.btnHudSound) {
       const sTitle = save.lang === 'en' ? 'Sound & Music (M)' : 'Звук и музыка (M)';
       dom.btnHudSound.title = sTitle;
@@ -799,6 +810,22 @@
       dom.btnTurboSide.setAttribute('aria-label', tTitle);
     }
   }
+
+  window.__turboGrantAdCoins = function(amount) {
+    const add = Math.max(0, Number(amount) || 0);
+    if (add <= 0) return;
+    save.coins += add;
+    save.totalCoinsEarned += add;
+    persistSave();
+    syncMenuUI();
+    showToast(save.lang === 'en' ? `+${add} 🪙 ad bonus!` : `+${add} 🪙 за рекламу!`);
+  };
+  window.__turboIsEn = function() {
+    return save.lang === 'en';
+  };
+  window.__turboGoToMenu = function() {
+    if (typeof setPhase === 'function') setPhase('menu');
+  };
 
   function updateSoundButtons() {
     if (!dom.btnHudSound) return;
@@ -3437,3 +3464,223 @@
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
   }, { passive: true });
+
+
+
+/* === Ad Integration (Self-contained overlay + transition to menu) === */
+(function initAdSystem() {
+  const AD_REWARD_COINS = (window.TURBO_ADS_CONFIG && window.TURBO_ADS_CONFIG.rewardCoins) || 150;
+  let adClaimedThisRun = false;
+  let adOverlayEl = null;
+  let adTimer = null;
+
+  function isEn() {
+    if (typeof window.__turboIsEn === 'function') return window.__turboIsEn();
+    return Boolean(document && document.documentElement && document.documentElement.lang === 'en');
+  }
+
+  function ensureAdOverlay() {
+    if (adOverlayEl && adOverlayEl.isConnected) return adOverlayEl;
+    const existing = document.getElementById('adModalOverlay');
+    if (existing) {
+      adOverlayEl = existing;
+      return existing;
+    }
+    const wrap = document.createElement('div');
+    wrap.id = 'adModalOverlay';
+    wrap.className = 'overlay-backdrop';
+    wrap.style.zIndex = '9999';
+    wrap.innerHTML = `
+      <div class="modal-card" style="max-width:360px;text-align:center;gap:12px;">
+        <div class="title-badge" id="adBadge">РЕКЛАМА</div>
+        <h2 class="modal-title" id="adModalTitle">Рекламный блок</h2>
+        <p class="modal-subtitle" id="adModalSub" style="margin-bottom:4px;">Дождитесь окончания таймера, чтобы забрать бонусные монеты.</p>
+        <div style="border-radius:16px;padding:18px 14px;background:linear-gradient(135deg,rgba(34,211,238,0.16),rgba(99,102,241,0.2));border:1px solid rgba(255,255,255,0.16);display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:28px;">📺</div>
+          <div style="font-size:14px;font-weight:900;color:#fde047;" id="adBonusPreview">+${AD_REWARD_COINS} 🪙</div>
+          <div style="font-size:12px;color:#cbd5e1;" id="adCountdownText">3s</div>
+        </div>
+        <div class="action-row">
+          <button type="button" class="btn-primary" id="adActionBtn" disabled>3s</button>
+          <button type="button" class="btn-secondary" id="adCloseBtn" style="display:none;">Закрыть</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(wrap);
+    adOverlayEl = wrap;
+    return wrap;
+  }
+
+  function syncAdBtnState() {
+    const btn = document.getElementById('btnRewardAd');
+    if (btn) {
+      if (adClaimedThisRun) {
+        btn.dataset.claimed = '1';
+        btn.disabled = true;
+        btn.textContent = isEn() ? 'Bonus claimed ✓' : 'Бонус получен ✓';
+      } else {
+        delete btn.dataset.claimed;
+        btn.disabled = false;
+        btn.textContent = isEn() ? `+${AD_REWARD_COINS} 🪙 Ad` : `+${AD_REWARD_COINS} 🪙 Реклама`;
+      }
+    }
+    const badge = document.getElementById('adBadge');
+    if (badge) badge.textContent = isEn() ? 'AD' : 'РЕКЛАМА';
+  }
+  window.__turboSyncAdLang = syncAdBtnState;
+
+  function openMockAdModal({ mode, durationSec, rewardCoins, onComplete }) {
+    const overlay = ensureAdOverlay();
+    const badgeEl = document.getElementById('adBadge');
+    const titleEl = document.getElementById('adModalTitle');
+    const subEl = document.getElementById('adModalSub');
+    const bonusEl = document.getElementById('adBonusPreview');
+    const cdEl = document.getElementById('adCountdownText');
+    const actionBtn = document.getElementById('adActionBtn');
+    const closeBtn = document.getElementById('adCloseBtn');
+
+    if (adTimer) {
+      clearInterval(adTimer);
+      adTimer = null;
+    }
+
+    const en = isEn();
+    if (badgeEl) badgeEl.textContent = en ? 'AD' : 'РЕКЛАМА';
+    titleEl.textContent = en ? 'Sponsored Break' : 'Рекламный блок';
+    if (mode === 'rewarded') {
+      subEl.textContent = en
+        ? 'Watch until the timer finishes to claim your bonus coins.'
+        : 'Дождитесь окончания таймера, чтобы получить бонус в меню.';
+      bonusEl.textContent = `+${rewardCoins} 🪙`;
+      closeBtn.style.display = 'none';
+    } else {
+      subEl.textContent = en
+        ? 'Post-crash ad break. You can skip after the countdown.'
+        : 'Реклама после поражения. Можно пропустить после отсчёта.';
+      bonusEl.textContent = en ? 'TURBO LANE' : 'ТУРБО ПОЛОСА';
+      closeBtn.style.display = '';
+      closeBtn.textContent = en ? 'Skip' : 'Пропустить';
+    }
+
+    let left = Math.max(1, Number(durationSec) || (mode === 'rewarded' ? 3 : 2));
+    actionBtn.disabled = true;
+    actionBtn.textContent = `${left}s`;
+    cdEl.textContent = en ? `Remaining: ${left}s` : `Осталось: ${left} сек`;
+
+    overlay.classList.add('open');
+    overlay.style.display = 'flex';
+    overlay.style.opacity = '1';
+    overlay.style.pointerEvents = 'auto';
+    overlay.style.zIndex = '9999';
+
+    function finish(rewarded) {
+      if (adTimer) { clearInterval(adTimer); adTimer = null; }
+      overlay.classList.remove('open');
+      overlay.style.display = 'none';
+      if (typeof onComplete === 'function') onComplete(rewarded);
+    }
+
+    actionBtn.onclick = () => finish(true);
+    closeBtn.onclick = () => finish(false);
+
+    adTimer = setInterval(() => {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(adTimer);
+        adTimer = null;
+        actionBtn.disabled = false;
+        if (mode === 'rewarded') {
+          actionBtn.textContent = en ? `Claim +${rewardCoins} 🪙` : `Забрать +${rewardCoins} 🪙`;
+          cdEl.textContent = en ? 'Ready to claim!' : 'Бонус готов!';
+        } else {
+          actionBtn.textContent = en ? 'Continue' : 'Продолжить';
+          cdEl.textContent = en ? 'You can continue' : 'Можно продолжить';
+        }
+      } else {
+        actionBtn.textContent = `${left}s`;
+        cdEl.textContent = en ? `Remaining: ${left}s` : `Осталось: ${left} сек`;
+      }
+    }, 1000);
+  }
+
+  window.__turboOpenMockAdModal = openMockAdModal;
+
+  function grantAdCoins(amount) {
+    if (typeof window.__turboGrantAdCoins === 'function') {
+      window.__turboGrantAdCoins(amount);
+    }
+    const cfg = window.TURBO_ADS_CONFIG || {};
+    if (typeof cfg.onRewardGranted === 'function') {
+      try { cfg.onRewardGranted(amount); } catch (_e) {}
+    }
+  }
+
+  function showRewardedFallback() {
+    // 1. Сразу закрываем окно поражения и переходим в главное меню
+    const goEl = document.getElementById('gameOverModal');
+    if (goEl) {
+      goEl.classList.remove('open');
+      goEl.style.display = '';
+      goEl.style.opacity = '';
+      goEl.style.pointerEvents = '';
+      goEl.style.zIndex = '';
+    }
+    if (typeof window.__turboGoToMenu === 'function') {
+      window.__turboGoToMenu();
+    }
+
+    // 2. Поверх главного меню запускаем рекламу с баннером «Забрать +150 🪙»
+    openMockAdModal({
+      mode: 'rewarded',
+      durationSec: 3,
+      rewardCoins: AD_REWARD_COINS,
+      onComplete: (rewarded) => {
+        if (rewarded && !adClaimedThisRun) {
+          adClaimedThisRun = true;
+          grantAdCoins(AD_REWARD_COINS);
+          syncAdBtnState();
+        }
+      }
+    });
+  }
+
+  function bindRewardButton() {
+    const btn = document.getElementById('btnRewardAd');
+    if (!btn || btn.dataset.boundAd) return;
+    btn.dataset.boundAd = '1';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (adClaimedThisRun) return;
+      showRewardedFallback();
+    });
+  }
+
+  const gameOverEl = document.getElementById('gameOverModal');
+  if (gameOverEl) {
+    let lastShownAt = 0;
+    const obs = new MutationObserver(() => {
+      const isOpen = gameOverEl.classList.contains('open');
+      if (isOpen) {
+        bindRewardButton();
+        const now = Date.now();
+        if (now - lastShownAt > 1200) {
+          lastShownAt = now;
+          adClaimedThisRun = false;
+          syncAdBtnState();
+        }
+      }
+    });
+    obs.observe(gameOverEl, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', () => {
+      bindRewardButton();
+      syncAdBtnState();
+    });
+  } else {
+    bindRewardButton();
+    syncAdBtnState();
+  }
+})();
