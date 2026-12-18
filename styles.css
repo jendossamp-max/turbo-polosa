@@ -1490,3 +1490,246 @@ html, body {
   -webkit-tap-highlight-color: rgba(251, 191, 36, 0.35);
   pointer-events: auto !important;
 }
+
+
+/* Fix startModal nav buttons (GARAGE, MAPS, QUESTS) overlap & keep scale on phone & PC (v7) */
+#startModal .modal-card {
+  padding: 13px 14px 12px !important;
+  gap: 6px !important;
+  max-height: 96% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+}
+
+#startModal .showcase-canvas-wrap {
+  height: 76px !important;
+}
+
+#startModal .showcase-info {
+  padding: 6px 10px !important;
+  min-height: 38px !important;
+}
+
+#startModal .stats-grid {
+  gap: 6px !important;
+}
+
+#startModal .stat-box {
+  padding: 5px 9px !important;
+}
+
+#startModal .stat-box .v {
+  font-size: 14px !important;
+}
+
+#startModal .mode-selector {
+  gap: 6px !important;
+  margin-bottom: 4px !important;
+}
+
+#startModal .mode-chip {
+  padding: 6px 8px !important;
+  min-height: 33px !important;
+  font-size: 11.5px !important;
+}
+
+#startModal .theme-selector {
+  gap: 5px !important;
+  margin-bottom: 4px !important;
+}
+
+#startModal .theme-chip {
+  padding: 6px 4px !important;
+  min-height: 33px !important;
+  font-size: 11px !important;
+}
+
+#startModal .menu-nav-grid,
+#startModal .menu-nav-grid-3 {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 6px !important;
+  margin-top: 2px !important;
+  margin-bottom: 6px !important;
+  flex-shrink: 0 !important;
+  position: relative !important;
+  z-index: 6 !important;
+}
+
+#startModal .menu-nav-btn {
+  min-height: 42px !important;
+  padding: 7px 6px !important;
+  font-size: 11px !important;
+  line-height: 1.15 !important;
+  border-radius: 12px !important;
+  touch-action: manipulation !important;
+  pointer-events: auto !important;
+  white-space: nowrap !important;
+}
+
+#startModal .action-row {
+  position: relative !important;
+  z-index: 5 !important;
+  flex-shrink: 0 !important;
+  margin-top: 2px !important;
+}
+
+#startModal #btnStart {
+  min-height: 44px !important;
+  padding: 10px 14px !important;
+  font-size: 14.5px !important;
+  border-radius: 13px !important;
+}
+
+
+
+
+
+
+/* Balanced modal layout across ALL tabs (garage, maps, quests, gameover): v10 */
+.overlay-backdrop {
+  padding: 10px !important;
+}
+
+.modal-card:not(#startModal .modal-card) {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 92dvh !important;
+  height: auto !important;
+  overflow: hidden !important;
+  padding: 12px 13px 11px !important;
+  gap: 6px !important;
+}
+
+.modal-card:not(#startModal .modal-card) > *:not(.action-row) {
+  flex-shrink: 0;
+}
+
+.modal-card:not(#startModal .modal-card) .modal-title {
+  margin-bottom: 0 !important;
+  font-size: 19.5px !important;
+  line-height: 1.12 !important;
+}
+
+.modal-card:not(#startModal .modal-card) .modal-subtitle {
+  margin-bottom: 0 !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+}
+
+.modal-card:not(#startModal .modal-card) .bank-bar {
+  margin-bottom: 0 !important;
+  padding: 6px 10px !important;
+  font-size: 11.5px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .preview-stage {
+  height: 96px !important;
+  margin-bottom: 0 !important;
+  border-radius: 14px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .selector-grid {
+  flex: 1 1 auto !important;
+  min-height: 108px !important;
+  max-height: 31dvh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  padding-right: 2px;
+  margin-bottom: 0 !important;
+  gap: 6px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .quests-list {
+  flex: 1 1 auto !important;
+  min-height: 160px !important;
+  max-height: 54dvh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  padding-right: 2px;
+  margin-bottom: 0 !important;
+}
+
+.modal-card:not(#startModal .modal-card) .item-card {
+  padding: 8px 9px !important;
+  gap: 3px !important;
+  border-radius: 13px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .item-name {
+  font-size: 11.5px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .item-desc {
+  font-size: 9.5px !important;
+  line-height: 1.25 !important;
+}
+
+.modal-card:not(#startModal .modal-card) .upgrade-box {
+  padding: 7px 9px !important;
+  margin-bottom: 0 !important;
+  border-radius: 13px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .upgrade-head {
+  margin-bottom: 5px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .upgrade-btn {
+  padding: 6px 7px !important;
+  font-size: 10px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .section-label {
+  margin-bottom: 0 !important;
+  font-size: 10px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .theme-selector {
+  margin-bottom: 0 !important;
+  gap: 5px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .theme-chip {
+  padding: 6px 4px !important;
+  font-size: 10.5px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .stats-grid {
+  margin-bottom: 0 !important;
+  gap: 6px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .stat-box {
+  padding: 8px 10px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .action-row {
+  position: static !important;
+  flex-shrink: 0 !important;
+  margin-top: 2px !important;
+  padding-top: 6px !important;
+  padding-bottom: max(2px, env(safe-area-inset-bottom)) !important;
+  background: transparent !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
+  z-index: 10 !important;
+  gap: 7px !important;
+}
+
+.modal-card:not(#startModal .modal-card) .btn-primary,
+.modal-card:not(#startModal .modal-card) .btn-secondary {
+  min-height: 40px !important;
+  padding: 8px 12px !important;
+  font-size: 12.5px !important;
+  border-radius: 13px !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  touch-action: manipulation !important;
+}
