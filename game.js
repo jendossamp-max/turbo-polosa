@@ -1538,6 +1538,19 @@
       const hit = Math.abs(tr.x - px) < (tr.w * 0.90 + pw) * 0.5 &&
                   Math.abs(tr.y - py) < (tr.h * 0.90 + ph) * 0.5;
             if (hit) {
+        if (state.turboActive > 0) {
+          state.shakeTimer = Math.max(state.shakeTimer, 0.22);
+          state.shakeIntensity = Math.max(state.shakeIntensity, 6.5);
+          state.hitstopTimer = 0.035;
+          state.score += 120 * state.combo;
+          state.runCoins += (state.doubleTimer > 0 ? 2 : 1);
+          audio.playShieldBreak();
+          spawnWreck(tr.x, tr.y, tr.w, tr.h, tr.color, false);
+          spawnParticles(tr.x, tr.y, '#38bdf8', 22);
+          spawnPopup(tr.x, tr.y - 26, `${t('smash')} ×${state.combo}`, '#38bdf8');
+          state.traffic.splice(i, 1);
+          continue;
+        }
         if (state.shield) {
           state.shield = false;
           state.player.invuln = 1.4;
@@ -1654,7 +1667,18 @@
       const hitObs = Math.abs(obs.x - px) < (obs.w * 0.86 + pw) * 0.5 &&
                      Math.abs(obs.y - py) < (obs.h * 0.78 + ph) * 0.5;
       if (hitObs) {
-        
+        if (state.turboActive > 0) {
+          state.shakeTimer = Math.max(state.shakeTimer, 0.24);
+          state.shakeIntensity = Math.max(state.shakeIntensity, 7);
+          state.hitstopTimer = 0.035;
+          state.score += 140 * state.combo;
+          audio.playShieldBreak();
+          spawnWreck(obs.x, obs.y, obs.w, obs.h, obs.kind === 'crash_blockade' ? '#ef4444' : '#f59e0b', true);
+          spawnParticles(obs.x, obs.y, '#fde047', 22);
+          spawnPopup(obs.x, obs.y - 26, `${t('breach')} ×${state.combo}`, '#fde047');
+          state.obstacles.splice(i, 1);
+          continue;
+        }
         if (state.player.invuln > 0.45) continue;
         if (state.shield) {
           state.shield = false;
