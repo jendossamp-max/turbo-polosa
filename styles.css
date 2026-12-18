@@ -909,6 +909,10 @@ canvas#gameCanvas {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 12px;
+  max-height: 58dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y !important;
 }
 
 .quest-card {
@@ -1032,8 +1036,10 @@ html, body, .app-shell, .device-frame {
   overscroll-behavior: none !important;
   touch-action: none !important;
 }
-.modal-card {
+.modal-card, .quests-list, .selector-grid {
+  touch-action: pan-y !important;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
 }
 @media (min-width: 900px) and (min-height: 660px) {
@@ -1389,4 +1395,38 @@ html, body {
   opacity: 1 !important;
   pointer-events: auto !important;
   z-index: 90 !important;
+}
+
+
+/* Clean scroll to back button in modals (garage, maps, quests) */
+.modal-card {
+  display: flex !important;
+  flex-direction: column !important;
+  max-height: 92dvh !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  padding-bottom: max(18px, env(safe-area-inset-bottom)) !important;
+}
+
+.quests-list {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: min(46dvh, 360px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  overscroll-behavior: contain !important;
+  touch-action: pan-y !important;
+  margin-bottom: 12px !important;
+}
+
+.modal-card .action-row {
+  flex-shrink: 0 !important;
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(9, 14, 28, 0), rgba(9, 14, 28, 0.96) 28%);
+  z-index: 3;
 }

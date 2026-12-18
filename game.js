@@ -3129,7 +3129,7 @@
 
   function bindEvents() {
     const blockScroll = (e) => {
-      if (e.target && e.target.closest && e.target.closest('.modal-card')) return;
+      if (e.target && e.target.closest && e.target.closest('.modal-card, .quests-list, .selector-grid')) return;
       if (e.cancelable) e.preventDefault();
     };
     window.addEventListener('touchmove', blockScroll, { passive: false });
@@ -3419,8 +3419,8 @@
   ['wheel', 'touchmove'].forEach((evName) => {
     window.addEventListener(evName, (e) => {
       const target = e.target;
-      const scrollable = target && target.closest && target.closest('.quests-list, .selector-grid');
-      if (scrollable && evName === 'wheel') return;
+      const scrollable = target && target.closest && target.closest('.modal-card, .quests-list, .selector-grid');
+      if (scrollable) return;
       e.preventDefault();
     }, { passive: false });
   });
